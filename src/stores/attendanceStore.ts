@@ -14,6 +14,7 @@ interface AutoLocationAttendanceSettings {
     enabled: boolean
     campusLat: number | null
     campusLng: number | null
+    campusMapLink: string
     radiusMeters: number
     midpointWindowMinutes: number
 }
@@ -82,6 +83,7 @@ const initialState = {
         enabled: false,
         campusLat: null,
         campusLng: null,
+        campusMapLink: '',
         radiusMeters: 250,
         midpointWindowMinutes: 8,
     }

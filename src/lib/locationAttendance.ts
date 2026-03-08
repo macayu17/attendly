@@ -32,6 +32,28 @@ export const getDistanceMeters = (
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
+export const parseGoogleMapsLink = (
+  link: string,
+): { lat: number; lng: number } | null => {
+  const raw = link.trim()
+  if (!raw) return null
+
+  const patterns = [
+    /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+    /[?&]ll=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+  ]
+
+  for (const pattern of patterns) {
+    const m = raw.match(pattern)
+    if (m) {
+      return { lat: Number(m[1]), lng: Number(m[2]) }
+    }
+  }
+
+  return null
+}
+
 export const getMidpointClassCandidate = ({
   now,
   timetable,
@@ -61,9 +83,7 @@ export const getMidpointClassCandidate = ({
     const endMins = hhmmToMinutes(entry.end_time)
     const midpoint = Math.floor((startMins + endMins) / 2)
 
-    if (Math.abs(currentMinutes - midpoint) > windowMinutes) {
-      continue
-    }
+    if (Math.abs(currentMinutes - midpoint) > windowMinutes) continue
 
     const alreadyMarked = attendanceLogs.some(
       (l) =>

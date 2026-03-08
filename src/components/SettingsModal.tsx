@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useAttendanceStore } from '@/stores/attendanceStore'
 import { EventsModal } from './EventsModal'
 import { generateAttendanceReportPdf } from '@/lib/attendanceReport'
+import { parseGoogleMapsLink } from '@/lib/locationAttendance'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -37,6 +38,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         return 'dark'
     })
     const [displayName, setDisplayName] = useState(user?.user_metadata?.full_name || user?.email?.split('@')[0] || '')
+    const [campusLinkInput, setCampusLinkInput] = useState(autoLocationAttendance.campusMapLink || '')
     const [notifications, setNotifications] = useState<NotificationPrefs>(() => {
         if (typeof window !== 'undefined') {
             const saved = localStorage.getItem('notifications')
@@ -81,6 +83,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             setDisplayName(user.user_metadata?.full_name || user.email?.split('@')[0] || '')
         }
     }, [user])
+
+    useEffect(() => {
+        setCampusLinkInput(autoLocationAttendance.campusMapLink || '')
+    }, [autoLocationAttendance.campusMapLink])
 
     const handleClose = () => {
         setCurrentView('main')
@@ -171,9 +177,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 })
             })
 
+            const lat = Number(pos.coords.latitude.toFixed(7))
+            const lng = Number(pos.coords.longitude.toFixed(7))
             setAutoLocationAttendance({
-                campusLat: Number(pos.coords.latitude.toFixed(7)),
-                campusLng: Number(pos.coords.longitude.toFixed(7)),
+                campusLat: lat,
+                campusLng: lng,
+                campusMapLink: `https://maps.google.com/?q=${lat},${lng}`,
             })
             setActionMessage({ type: 'success', text: 'Campus location saved from current position.' })
         } catch {
@@ -181,6 +190,21 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         } finally {
             setLoadingAction(null)
         }
+    }
+
+    const handleSaveCampusLink = () => {
+        const parsed = parseGoogleMapsLink(campusLinkInput)
+        if (!parsed) {
+            setActionMessage({ type: 'error', text: 'Invalid Google Maps link. Paste a pin/share URL with coordinates.' })
+            return
+        }
+
+        setAutoLocationAttendance({
+            campusMapLink: campusLinkInput.trim(),
+            campusLat: Number(parsed.lat.toFixed(7)),
+            campusLng: Number(parsed.lng.toFixed(7)),
+        })
+        setActionMessage({ type: 'success', text: 'Campus location saved from Google Maps link.' })
     }
 
     const handleDeleteAccount = async () => {
@@ -340,6 +364,24 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     >
                         {loadingAction === 'location' ? 'Saving location...' : 'Use current location as campus'}
                     </button>
+
+                    <div>
+                        <label className="block text-white/40 text-xs mb-1.5">Or paste Google Maps location link</label>
+                        <div className="flex gap-2">
+                            <input
+                                value={campusLinkInput}
+                                onChange={(e) => setCampusLinkInput(e.target.value)}
+                                placeholder="https://maps.google.com/..."
+                                className="flex-1 bg-black/20 text-white border border-white/10 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-400"
+                            />
+                            <button
+                                onClick={handleSaveCampusLink}
+                                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs"
+                            >
+                                Save
+                            </button>
+                        </div>
+                    </div>
 
                     <div className="text-xs text-white/60">
                         Campus: {autoLocationAttendance.campusLat != null && autoLocationAttendance.campusLng != null
@@ -600,7 +642,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                        className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
                         onClick={handleClose}
                     >
                         {/* Backdrop */}
@@ -612,7 +654,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 20 }}
                             transition={{ duration: 0.3, type: "spring", damping: 25 }}
-                            className="relative w-full max-w-md overflow-hidden rounded-3xl"
+                            className="relative w-full max-w-md max-h-[90vh] overflow-hidden rounded-3xl"
                             onClick={(e) => e.stopPropagation()}
                         >
                             {/* Glassy Background */}
@@ -621,7 +663,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             <div className="absolute inset-[1px] rounded-3xl border border-white/10" />
 
                             {/* Content */}
-                            <div className="relative p-8">
+                            <div className="relative p-5 md:p-8 max-h-[90vh] overflow-y-auto">
                                 {/* Header */}
                                 <div className="flex items-center justify-between mb-8">
                                     <div className="flex items-center gap-3">
