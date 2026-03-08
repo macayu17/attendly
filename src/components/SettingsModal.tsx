@@ -257,22 +257,22 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const renderMainView = () => (
         <>
             {/* User Info */}
-            <div className="flex items-center gap-4 p-4 rounded-2xl bg-white/5 border border-white/10 mb-6">
-                <div className="w-14 h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xl font-bold text-white uppercase">
+            <div className="flex items-center gap-3 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10 mb-4 sm:mb-6">
+                <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-base sm:text-xl font-bold text-white uppercase">
                     {user?.email?.charAt(0) || 'U'}
                 </div>
                 <div className="flex-1 min-w-0">
                     <p className="text-white font-semibold truncate">
                         {user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User'}
                     </p>
-                    <p className="text-white/40 text-sm truncate">
+                    <p className="text-white/40 text-xs sm:text-sm truncate">
                         {user?.email || 'user@email.com'}
                     </p>
                 </div>
             </div>
 
             {/* Settings Items */}
-            <div className="space-y-2 mb-6">
+            <div className="space-y-2 mb-4 sm:mb-6">
                 {settingsItems.map((item) => (
                     <button
                         key={item.label}
@@ -280,17 +280,17 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             setActionMessage(null)
                             setCurrentView(item.id)
                         }}
-                        className="w-full flex items-center gap-4 p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 transition-all group"
+                        className="w-full flex items-center gap-3 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 hover:border-white/10 transition-all group"
                     >
                         <div
-                            className="w-10 h-10 rounded-xl flex items-center justify-center"
+                            className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center"
                             style={{ background: `${item.color}20` }}
                         >
                             <item.icon className="w-5 h-5" style={{ color: item.color }} />
                         </div>
                         <div className="flex-1 text-left">
                             <p className="text-white font-medium">{item.label}</p>
-                            <p className="text-white/40 text-sm">{item.description}</p>
+                            <p className="text-white/40 text-xs sm:text-sm">{item.description}</p>
                         </div>
                         <ChevronRight className="w-5 h-5 text-white/20 group-hover:text-white/40 transition-colors" />
                     </button>
@@ -303,14 +303,14 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     signOut()
                     handleClose()
                 }}
-                className="w-full flex items-center justify-center gap-2 p-4 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-medium transition-all"
+                className="w-full flex items-center justify-center gap-2 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-medium transition-all"
             >
                 <LogOut className="w-5 h-5" />
                 Sign Out
             </button>
 
             {/* Version */}
-            <p className="text-center text-white/20 text-xs mt-6">
+            <p className="text-center text-white/20 text-[11px] mt-4 sm:mt-6">
                 Attendly v1.0.0
             </p>
         </>
@@ -318,12 +318,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
     const renderAcademicView = () => (
         <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                 <p className="text-white font-medium mb-3">Semester Schedule</p>
 
                 <div className="space-y-4">
                     <div>
-                        <label className="block text-white/40 text-sm mb-1.5">Start Date</label>
+                        <label className="block text-white/40 text-xs sm:text-sm mb-1.5">Start Date</label>
                         <input
                             type="date"
                             value={semesterSettings.startDate || ''}
@@ -333,7 +333,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     </div>
 
                     <div>
-                        <label className="block text-white/40 text-sm mb-1.5">End Date (Optional)</label>
+                        <label className="block text-white/40 text-xs sm:text-sm mb-1.5">End Date (Optional)</label>
                         <input
                             type="date"
                             value={semesterSettings.endDate || ''}
@@ -345,7 +345,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                 <p className="text-white font-medium mb-3">Auto Attendance by Location</p>
 
                 <div className="space-y-3">
@@ -421,16 +421,16 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                 <p className="text-white font-medium mb-1">Impact</p>
-                <p className="text-white/40 text-sm">
+                <p className="text-white/40 text-xs sm:text-sm">
                     Attendance statistics will be calculated based on these dates. Classes before the start date will default to past semesters.
                 </p>
             </div>
 
             <button
                 onClick={() => setIsEventsModalOpen(true)}
-                className="w-full p-4 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-400 font-medium transition-all flex items-center justify-between group"
+                className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-400 font-medium transition-all flex items-center justify-between group"
             >
                 <span>Manage Events & Exams</span>
                 <ChevronRight className="w-5 h-5 opacity-60 group-hover:opacity-100 transition-opacity" />
@@ -441,13 +441,13 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const renderAccountView = () => (
         <>
             <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                    <label className="block text-white/40 text-sm mb-2">Email</label>
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <label className="block text-white/40 text-xs sm:text-sm mb-2">Email</label>
                     <p className="text-white font-medium">{user?.email || 'Not set'}</p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                    <label className="block text-white/40 text-sm mb-2">Display Name</label>
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <label className="block text-white/40 text-xs sm:text-sm mb-2">Display Name</label>
                     <div className="flex gap-2">
                         <input
                             type="text"
@@ -472,13 +472,13 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     {loadingAction === 'name' ? 'Saving...' : 'Save Name'}
                 </button>
 
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                    <label className="block text-white/40 text-sm mb-2">Default Attendance Requirement</label>
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <label className="block text-white/40 text-xs sm:text-sm mb-2">Default Attendance Requirement</label>
                     <p className="text-white font-medium">75%</p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
-                    <label className="block text-white/40 text-sm mb-2">Change Password</label>
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <label className="block text-white/40 text-xs sm:text-sm mb-2">Change Password</label>
                     <div className="flex gap-2">
                         <input
                             type="password"
@@ -493,7 +493,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <button
                     onClick={handleUpdatePassword}
                     disabled={loadingAction === 'password' || !newPassword}
-                    className="w-full p-4 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-400 font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-400 font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     {loadingAction === 'password' ? 'Updating...' : 'Update Password'}
                 </button>
@@ -502,7 +502,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     <motion.p
                         initial={{ opacity: 0, y: -10 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className={`text-sm text-center ${actionMessage.type === 'success' ? 'text-green-400' : 'text-red-400'}`}
+                        className={`text-xs sm:text-sm text-center ${actionMessage.type === 'success' ? 'text-green-400' : 'text-red-400'}`}
                     >
                         {actionMessage.text}
                     </motion.p>
@@ -514,10 +514,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const renderNotificationsView = () => (
         <>
             <div className="space-y-3">
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                     <div>
                         <p className="text-white font-medium">Class Reminders</p>
-                        <p className="text-white/40 text-sm">Get reminded before classes</p>
+                        <p className="text-white/40 text-xs sm:text-sm">Get reminded before classes</p>
                     </div>
                     <button
                         onClick={() => setNotifications((n) => ({ ...n, reminders: !n.reminders }))}
@@ -530,10 +530,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     </button>
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                     <div>
                         <p className="text-white font-medium">Low Attendance Alert</p>
-                        <p className="text-white/40 text-sm">Warn when below threshold</p>
+                        <p className="text-white/40 text-xs sm:text-sm">Warn when below threshold</p>
                     </div>
                     <button
                         onClick={() => setNotifications((n) => ({ ...n, lowAttendance: !n.lowAttendance }))}
@@ -546,10 +546,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                     </button>
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="flex items-center justify-between p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                     <div>
                         <p className="text-white font-medium">Weekly Report</p>
-                        <p className="text-white/40 text-sm">Receive weekly summaries</p>
+                        <p className="text-white/40 text-xs sm:text-sm">Receive weekly summaries</p>
                     </div>
                     <button
                         onClick={() => setNotifications((n) => ({ ...n, weeklyReport: !n.weeklyReport }))}
@@ -568,10 +568,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const renderAppearanceView = () => (
         <>
             <div className="space-y-4">
-                <p className="text-white/40 text-sm">Theme</p>
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <p className="text-white/40 text-xs sm:text-sm">Theme</p>
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                     <p className="text-white font-medium mb-1">Dark Mode</p>
-                    <p className="text-white/40 text-sm">
+                    <p className="text-white/40 text-xs sm:text-sm">
                         Finding light mode? For realll bruhh!! Who uses light mode now??
                     </p>
                 </div>
@@ -582,9 +582,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const renderPrivacyView = () => (
         <>
             <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                     <p className="text-white font-medium mb-2">Your Data</p>
-                    <p className="text-white/40 text-sm">
+                    <p className="text-white/40 text-xs sm:text-sm">
                         All your attendance data is stored securely in your account and synced across devices.
                     </p>
                 </div>
@@ -592,7 +592,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 <button
                     onClick={handleGenerateReport}
                     disabled={loadingAction === 'report'}
-                    className="w-full p-4 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 font-medium transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 font-medium transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <p className="font-medium">Generate Attendance PDF</p>
                     <p className="text-indigo-200/70 text-sm">Beautiful on-demand report with key stats</p>
@@ -600,21 +600,21 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
                 <button
                     onClick={handleExportData}
-                    className="w-full p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-medium transition-all text-left"
+                    className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-medium transition-all text-left"
                 >
                     <p className="font-medium">Export Raw Data (JSON)</p>
-                    <p className="text-white/40 text-sm">Download all attendance records</p>
+                    <p className="text-white/40 text-xs sm:text-sm">Download all attendance records</p>
                 </button>
 
                 {actionMessage && (
-                    <p className={`text-sm text-center ${actionMessage.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
+                    <p className={`text-xs sm:text-sm text-center ${actionMessage.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
                         {actionMessage.text}
                     </p>
                 )}
 
                 <button
                     onClick={handleDeleteAccount}
-                    className="w-full p-4 rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-medium transition-all text-left"
+                    className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-medium transition-all text-left"
                 >
                     <p className="font-medium">Delete Account</p>
                     <p className="text-red-400/60 text-sm">Permanently remove all data (Local & Sign Out)</p>
@@ -654,7 +654,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 20 }}
                             transition={{ duration: 0.3, type: "spring", damping: 25 }}
-                            className="relative w-full max-w-md max-h-[90vh] overflow-hidden rounded-3xl"
+                            className="relative w-full max-w-[92vw] sm:max-w-md max-h-[92vh] overflow-hidden rounded-2xl sm:rounded-3xl"
                             onClick={(e) => e.stopPropagation()}
                         >
                             {/* Glassy Background */}
@@ -663,23 +663,23 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             <div className="absolute inset-[1px] rounded-3xl border border-white/10" />
 
                             {/* Content */}
-                            <div className="relative p-5 md:p-8 max-h-[90vh] overflow-y-auto">
+                            <div className="relative p-4 sm:p-6 md:p-8 max-h-[92vh] overflow-y-auto">
                                 {/* Header */}
-                                <div className="flex items-center justify-between mb-8">
+                                <div className="flex items-center justify-between mb-5 sm:mb-7">
                                     <div className="flex items-center gap-3">
                                         {currentView !== 'main' && (
                                             <button
                                                 onClick={() => setCurrentView('main')}
-                                                className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors"
+                                                className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors"
                                             >
                                                 <ChevronLeft className="w-5 h-5 text-white/60" />
                                             </button>
                                         )}
-                                        <h2 className="text-xl font-bold text-white">{getViewTitle()}</h2>
+                                        <h2 className="text-lg sm:text-xl font-bold text-white">{getViewTitle()}</h2>
                                     </div>
                                     <button
                                         onClick={handleClose}
-                                        className="w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors"
+                                        className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 flex items-center justify-center transition-colors"
                                     >
                                         <X className="w-5 h-5 text-white/60" />
                                     </button>
@@ -711,3 +711,5 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         </>
     )
 }
+
+
