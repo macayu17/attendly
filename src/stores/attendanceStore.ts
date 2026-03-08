@@ -10,6 +10,15 @@ interface SubjectWithStats extends Subject {
     percentage: number
 }
 
+interface AutoLocationAttendanceSettings {
+    enabled: boolean
+    campusLat: number | null
+    campusLng: number | null
+    campusMapLink: string
+    radiusMeters: number
+    midpointWindowMinutes: number
+}
+
 interface AttendanceState {
     // Data
     subjects: SubjectWithStats[]
@@ -21,6 +30,7 @@ interface AttendanceState {
         startDate: string | null
         endDate: string | null
     }
+    autoLocationAttendance: AutoLocationAttendanceSettings
 
     // UI State
     loading: boolean
@@ -48,6 +58,7 @@ interface AttendanceState {
     deleteEvent: (id: string) => Promise<void>
 
     setSemesterSettings: (settings: { startDate: string | null, endDate: string | null }) => void
+    setAutoLocationAttendance: (settings: Partial<AutoLocationAttendanceSettings>) => void
 
     markAttendance: (subjectId: string, userId: string, status: 'present' | 'absent' | 'cancelled', date?: string, sessionNumber?: number) => Promise<boolean>
     deleteAttendanceLog: (logId: string) => Promise<boolean>
@@ -67,6 +78,14 @@ const initialState = {
     semesterSettings: {
         startDate: null,
         endDate: null
+    },
+    autoLocationAttendance: {
+        enabled: false,
+        campusLat: null,
+        campusLng: null,
+        campusMapLink: '',
+        radiusMeters: 250,
+        midpointWindowMinutes: 8,
     }
 }
 
@@ -378,6 +397,15 @@ export const useAttendanceStore = create<AttendanceState>()(
                 set({ semesterSettings: settings })
             },
 
+            setAutoLocationAttendance: (settings) => {
+                set((state) => ({
+                    autoLocationAttendance: {
+                        ...state.autoLocationAttendance,
+                        ...settings,
+                    }
+                }))
+            },
+
             markAttendance: async (subjectId, userId, status, date, sessionNumber = 1) => {
                 const markedAt = date || new Date().toISOString().split('T')[0]
 
@@ -518,6 +546,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                 holidays: state.holidays,
                 events: state.events,
                 semesterSettings: state.semesterSettings,
+                autoLocationAttendance: state.autoLocationAttendance,
             }),
         }
     )

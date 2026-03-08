@@ -18,15 +18,6 @@ export function PlacementPage() {
         if (user) fetchSessions(user.id)
     }, [user, fetchSessions])
 
-    // Auto-expand today when sessions load
-    useEffect(() => {
-        if (sessions.length > 0) {
-            const todayStr = format(new Date(), 'yyyy-MM-dd')
-            // If today exists in sessions, expand it. If not, maybe don't expand anything or expand the first strictly future date?
-            // User asked: "present day to only be expanded and displayed bydefault"
-            setExpandedDates(new Set([todayStr]))
-        }
-    }, [sessions.length]) // Only run when sessions change length (initial load)
 
     const toggleDate = (dateStr: string) => {
         setExpandedDates(prev => {
@@ -74,7 +65,7 @@ export function PlacementPage() {
             // Parse HH:mm:ss or HH:mm
             const date = parse(time24.slice(0, 5), 'HH:mm', new Date())
             return format(date, 'h:mm a')
-        } catch (e) {
+        } catch {
             return time24.slice(0, 5)
         }
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Palette } from 'lucide-react'
 import { useAttendanceStore } from '@/stores/attendanceStore'
@@ -39,22 +39,11 @@ const PRESET_COLORS = [
 export function EditSubjectModal({ isOpen, onClose, subject }: EditSubjectModalProps) {
     const { updateSubject, loading } = useAttendanceStore()
 
-    const [name, setName] = useState('')
-    const [code, setCode] = useState('')
-    const [colorCode, setColorCode] = useState('#6366f1')
-    const [minAttendance, setMinAttendance] = useState(75)
-    const [credits, setCredits] = useState(3)
-
-    // Sync state when subject changes
-    useEffect(() => {
-        if (subject) {
-            setName(subject.name)
-            setCode(subject.code || '')
-            setColorCode(subject.color_code)
-            setMinAttendance(subject.min_attendance_req)
-            setCredits(subject.credits || 3)
-        }
-    }, [subject])
+    const [name, setName] = useState(subject?.name ?? '')
+    const [code, setCode] = useState(subject?.code ?? '')
+    const [colorCode, setColorCode] = useState(subject?.color_code ?? '#6366f1')
+    const [minAttendance, setMinAttendance] = useState(subject?.min_attendance_req ?? 75)
+    const [credits, setCredits] = useState(subject?.credits ?? 3)
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()

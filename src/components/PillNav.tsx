@@ -25,7 +25,7 @@ export interface PillNavProps {
     initialLoadAnimation?: boolean;
 }
 
-const _PillNav: React.FC<PillNavProps> = ({
+const PillNavComponent: React.FC<PillNavProps> = ({
     logo,
     logoAlt = 'Logo',
     items,
@@ -198,7 +198,7 @@ const _PillNav: React.FC<PillNavProps> = ({
                 >
                     {logo ?
                         <img src={logo} alt={logoAlt} ref={logoImgRef} className="w-full h-full object-cover block" />
-                        : <span className="text-white font-bold text-xs" ref={el => { if (el) logoImgRef.current = el as any; }}>AE</span>
+                        : <span className="text-white font-bold text-xs">AE</span>
                     }
                 </span>
 
@@ -296,5 +296,5 @@ const _PillNav: React.FC<PillNavProps> = ({
     );
 };
 
-const PillNav = React.memo(_PillNav);
+const PillNav = React.memo(PillNavComponent);
 export default PillNav;
