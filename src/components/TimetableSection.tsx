@@ -5,6 +5,7 @@ import { useAttendanceStore } from '@/stores/attendanceStore'
 import { format, parse, startOfWeek, addDays, isSameDay, parseISO } from 'date-fns'
 import { useAuthStore } from '@/stores/authStore'
 import { calculateBunkBuffer } from '@/hooks/useAttendance'
+import type { AttendanceLog, TimetableEntry } from '@/lib/database.types'
 
 const DAYS = [
     { value: 1, label: 'Mon', full: 'Monday' },
@@ -58,8 +59,9 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
     }, [subjects, fetchTimetable, fetchHolidays, fetchEvents, user])
 
     useEffect(() => {
+        const timers = feedbackTimers.current
         return () => {
-            Object.values(feedbackTimers.current).forEach((timerId) => {
+            Object.values(timers).forEach((timerId) => {
                 window.clearTimeout(timerId)
             })
         }
@@ -76,7 +78,7 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
             // Append dummy date to parse time
             const date = parse(timeStr, 'HH:mm:ss', new Date())
             return format(date, 'h:mm a')
-        } catch (e) {
+        } catch {
             return timeStr.substring(0, 5)
         }
     }
@@ -308,12 +310,12 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
 
                                 return allItems.map((item) => {
                                     if (item.type === 'scheduled') {
-                                        const entry = item.data as any
+                                        const entry = item.data as TimetableEntry
                                         const subject = subjects.find(s => s.id === entry.subject_id)
                                         if (!subject) return null
 
                                         // Use the pre-calculated log
-                                        const existingLog = item.log as any
+                                        const existingLog = item.log as AttendanceLog | undefined
                                         const currentStatus = existingLog?.status
                                         const dateStr = format(selectedDate, 'yyyy-MM-dd')
 
@@ -417,7 +419,7 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                                         )
                                     } else {
                                         // Extra Class
-                                        const log = item.data as any
+                                        const log = item.data as AttendanceLog
                                         const subject = subjects.find(s => s.id === log.subject_id)
                                         if (!subject) return null
 

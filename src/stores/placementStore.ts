@@ -15,6 +15,9 @@ interface PlacementState {
     reset: () => void
 }
 
+const getErrorMessage = (err: unknown): string =>
+    err instanceof Error ? err.message : 'Unexpected error'
+
 const initialState = {
     sessions: [] as PlacementSession[],
     loading: false,
@@ -35,8 +38,8 @@ export const usePlacementStore = create<PlacementState>()((set) => ({
 
             if (error) throw error
             set({ sessions: data || [], loading: false })
-        } catch (err: any) {
-            set({ error: err.message, loading: false })
+        } catch (err) {
+            set({ error: getErrorMessage(err), loading: false })
         }
     },
 
@@ -56,8 +59,8 @@ export const usePlacementStore = create<PlacementState>()((set) => ({
                 loading: false,
             }))
             return true
-        } catch (err: any) {
-            set({ error: err.message, loading: false })
+        } catch (err) {
+            set({ error: getErrorMessage(err), loading: false })
             return false
         }
     },
@@ -79,8 +82,8 @@ export const usePlacementStore = create<PlacementState>()((set) => ({
                 loading: false,
             }))
             return true
-        } catch (err: any) {
-            set({ error: err.message, loading: false })
+        } catch (err) {
+            set({ error: getErrorMessage(err), loading: false })
             return false
         }
     },
@@ -100,8 +103,8 @@ export const usePlacementStore = create<PlacementState>()((set) => ({
                 loading: false,
             }))
             return true
-        } catch (err: any) {
-            set({ error: err.message, loading: false })
+        } catch (err) {
+            set({ error: getErrorMessage(err), loading: false })
             return false
         }
     },

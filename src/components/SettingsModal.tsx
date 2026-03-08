@@ -4,6 +4,7 @@ import { X, User, Bell, Palette, Shield, LogOut, ChevronRight, ChevronLeft, Grad
 import { useAuthStore } from '@/stores/authStore'
 import { useAttendanceStore } from '@/stores/attendanceStore'
 import { EventsModal } from './EventsModal'
+import { generateAttendanceReportPdf } from '@/lib/attendanceReport'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -11,6 +12,12 @@ interface SettingsModalProps {
 }
 
 type SettingsView = 'main' | 'account' | 'notifications' | 'appearance' | 'privacy' | 'academic'
+
+interface NotificationPrefs {
+    reminders: boolean
+    lowAttendance: boolean
+    weeklyReport: boolean
+}
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const { user, signOut, updateProfile, updatePassword: userActionUpdatePassword } = useAuthStore()
@@ -23,7 +30,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         return 'dark'
     })
     const [displayName, setDisplayName] = useState(user?.user_metadata?.full_name || user?.email?.split('@')[0] || '')
-    const [notifications, setNotifications] = useState(() => {
+    const [notifications, setNotifications] = useState<NotificationPrefs>(() => {
         if (typeof window !== 'undefined') {
             const saved = localStorage.getItem('notifications')
             if (saved) return JSON.parse(saved)
@@ -83,7 +90,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             await userActionUpdatePassword(newPassword)
             setActionMessage({ type: 'success', text: 'Password updated successfully' })
             setNewPassword('')
-        } catch (error) {
+        } catch {
             setActionMessage({ type: 'error', text: 'Failed to update password' })
         } finally {
             setLoadingAction(null)
@@ -96,7 +103,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         try {
             await updateProfile({ data: { full_name: name } })
             setActionMessage({ type: 'success', text: 'Name updated successfully' })
-        } catch (error) {
+        } catch {
             setActionMessage({ type: 'error', text: 'Failed to update name' })
         } finally {
             setLoadingAction(null)
@@ -123,6 +130,24 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         a.click()
         document.body.removeChild(a)
         URL.revokeObjectURL(url)
+    }
+
+    const handleGenerateReport = () => {
+        setLoadingAction('report')
+        try {
+            generateAttendanceReportPdf({
+                userName: user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Student',
+                userEmail: user?.email,
+                subjects,
+                attendanceLogs,
+                generatedAt: new Date(),
+            })
+            setActionMessage({ type: 'success', text: 'Attendance PDF report generated.' })
+        } catch {
+            setActionMessage({ type: 'error', text: 'Failed to generate report PDF.' })
+        } finally {
+            setLoadingAction(null)
+        }
     }
 
     const handleDeleteAccount = async () => {
@@ -362,7 +387,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <p className="text-white/40 text-sm">Get reminded before classes</p>
                     </div>
                     <button
-                        onClick={() => setNotifications((n: any) => ({ ...n, reminders: !n.reminders }))}
+                        onClick={() => setNotifications((n) => ({ ...n, reminders: !n.reminders }))}
                         className={`w-12 h-7 rounded-full transition-colors ${notifications.reminders ? 'bg-green-500' : 'bg-white/10'}`}
                     >
                         <motion.div
@@ -378,7 +403,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <p className="text-white/40 text-sm">Warn when below threshold</p>
                     </div>
                     <button
-                        onClick={() => setNotifications((n: any) => ({ ...n, lowAttendance: !n.lowAttendance }))}
+                        onClick={() => setNotifications((n) => ({ ...n, lowAttendance: !n.lowAttendance }))}
                         className={`w-12 h-7 rounded-full transition-colors ${notifications.lowAttendance ? 'bg-green-500' : 'bg-white/10'}`}
                     >
                         <motion.div
@@ -394,7 +419,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <p className="text-white/40 text-sm">Receive weekly summaries</p>
                     </div>
                     <button
-                        onClick={() => setNotifications((n: any) => ({ ...n, weeklyReport: !n.weeklyReport }))}
+                        onClick={() => setNotifications((n) => ({ ...n, weeklyReport: !n.weeklyReport }))}
                         className={`w-12 h-7 rounded-full transition-colors ${notifications.weeklyReport ? 'bg-green-500' : 'bg-white/10'}`}
                     >
                         <motion.div
@@ -432,12 +457,27 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </div>
 
                 <button
+                    onClick={handleGenerateReport}
+                    disabled={loadingAction === 'report'}
+                    className="w-full p-4 rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 font-medium transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <p className="font-medium">Generate Attendance PDF</p>
+                    <p className="text-indigo-200/70 text-sm">Beautiful on-demand report with key stats</p>
+                </button>
+
+                <button
                     onClick={handleExportData}
                     className="w-full p-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-medium transition-all text-left"
                 >
-                    <p className="font-medium">Export Data</p>
-                    <p className="text-white/40 text-sm">Download all your attendance records</p>
+                    <p className="font-medium">Export Raw Data (JSON)</p>
+                    <p className="text-white/40 text-sm">Download all attendance records</p>
                 </button>
+
+                {actionMessage && (
+                    <p className={`text-sm text-center ${actionMessage.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
+                        {actionMessage.text}
+                    </p>
+                )}
 
                 <button
                     onClick={handleDeleteAccount}

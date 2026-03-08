@@ -44,7 +44,7 @@ export const useAuthStore = create<AuthState>()(
                             user: session?.user ?? null,
                         })
                     })
-                } catch (error) {
+                } catch {
                     set({ loading: false, error: 'Failed to initialize auth' })
                 }
             },

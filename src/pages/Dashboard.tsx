@@ -20,8 +20,8 @@ import { PlacementPage } from '@/pages/PlacementPage'
 import { PartyPopper } from 'lucide-react'
 
 export function Dashboard() {
-    const { user, signOut } = useAuthStore()
-    const { subjects, loading, fetchSubjects, timetable, events, fetchEvents, holidays, fetchHolidays } = useAttendanceStore()
+    const { user } = useAuthStore()
+    const { subjects, fetchSubjects, timetable, events, fetchEvents, holidays, fetchHolidays } = useAttendanceStore()
     const [showAddModal, setShowAddModal] = useState(false)
     const [showAddClassModal, setShowAddClassModal] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
@@ -181,7 +181,7 @@ export function Dashboard() {
             label: 'Settings',
             onClick: () => setShowSettings(true)
         },
-    ], [user, loading, fetchSubjects, signOut, activeView])
+    ], [activeView])
 
     const navItems = useMemo(() => [
         { label: 'Overview', href: '#overview', onClick: () => { setActiveView('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' }) } },
