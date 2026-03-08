@@ -367,7 +367,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
 
                     <div>
                         <label className="block text-white/40 text-xs mb-1.5">Or paste Google Maps location link</label>
-                        <div className="flex gap-2">
+                        <div className="flex flex-col sm:flex-row gap-2">
                             <input
                                 value={campusLinkInput}
                                 onChange={(e) => setCampusLinkInput(e.target.value)}
@@ -376,7 +376,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             />
                             <button
                                 onClick={handleSaveCampusLink}
-                                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs"
+                                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:w-auto w-full"
                             >
                                 Save
                             </button>
@@ -642,7 +642,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto"
+                        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
                         onClick={handleClose}
                     >
                         {/* Backdrop */}
@@ -654,7 +654,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={{ opacity: 0, scale: 0.9, y: 20 }}
                             transition={{ duration: 0.3, type: "spring", damping: 25 }}
-                            className="relative w-full max-w-[92vw] sm:max-w-md max-h-[92vh] overflow-hidden rounded-2xl sm:rounded-3xl"
+                            className="relative w-full max-w-[92vw] sm:max-w-md max-h-[88vh] overflow-hidden rounded-2xl sm:rounded-3xl"
                             onClick={(e) => e.stopPropagation()}
                         >
                             {/* Glassy Background */}
@@ -663,7 +663,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                             <div className="absolute inset-[1px] rounded-3xl border border-white/10" />
 
                             {/* Content */}
-                            <div className="relative p-4 sm:p-6 md:p-8 max-h-[92vh] overflow-y-auto">
+                            <div className="relative p-3 sm:p-6 md:p-8 max-h-[88vh] overflow-y-auto">
                                 {/* Header */}
                                 <div className="flex items-center justify-between mb-5 sm:mb-7">
                                     <div className="flex items-center gap-3">
