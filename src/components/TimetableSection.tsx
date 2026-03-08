@@ -41,9 +41,12 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
     } = useAttendanceStore()
     const { user } = useAuthStore()
 
-    // Default to current day (or Monday if Sunday)
-    const today = new Date().getDay()
-    const [selectedDay, setSelectedDay] = useState(today === 0 ? 1 : today)
+    const getDefaultSelectedDay = () => {
+        const today = new Date().getDay()
+        return today === 0 ? 1 : today // Sunday -> Monday
+    }
+
+    const [selectedDay, setSelectedDay] = useState(getDefaultSelectedDay)
     const [entryFeedback, setEntryFeedback] = useState<Record<string, string>>({})
     const feedbackTimers = useRef<Record<string, number>>({})
 
@@ -147,7 +150,10 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                 <div className="flex items-center gap-3">
                     {!isCurrentWeek && (
                         <button
-                            onClick={onJumpToToday}
+                            onClick={() => {
+                                setSelectedDay(getDefaultSelectedDay())
+                                onJumpToToday()
+                            }}
                             className="text-xs px-3 py-1.5 rounded-full bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 transition-colors font-medium"
                         >
                             Jump to Today
