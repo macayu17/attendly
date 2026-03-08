@@ -21,7 +21,14 @@ interface NotificationPrefs {
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const { user, signOut, updateProfile, updatePassword: userActionUpdatePassword } = useAuthStore()
-    const { subjects, attendanceLogs, semesterSettings, setSemesterSettings } = useAttendanceStore()
+    const {
+        subjects,
+        attendanceLogs,
+        semesterSettings,
+        setSemesterSettings,
+        autoLocationAttendance,
+        setAutoLocationAttendance,
+    } = useAttendanceStore()
     const [currentView, setCurrentView] = useState<SettingsView>('main')
     const [theme] = useState<'dark' | 'light' | 'system'>(() => {
         if (typeof window !== 'undefined') {
@@ -145,6 +152,32 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             setActionMessage({ type: 'success', text: 'Attendance PDF report generated.' })
         } catch {
             setActionMessage({ type: 'error', text: 'Failed to generate report PDF.' })
+        } finally {
+            setLoadingAction(null)
+        }
+    }
+
+    const handleSetCampusLocation = async () => {
+        setLoadingAction('location')
+        try {
+            if (!navigator.geolocation) {
+                throw new Error('Geolocation is not supported')
+            }
+            const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
+                navigator.geolocation.getCurrentPosition(resolve, reject, {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 60000,
+                })
+            })
+
+            setAutoLocationAttendance({
+                campusLat: Number(pos.coords.latitude.toFixed(7)),
+                campusLng: Number(pos.coords.longitude.toFixed(7)),
+            })
+            setActionMessage({ type: 'success', text: 'Campus location saved from current position.' })
+        } catch {
+            setActionMessage({ type: 'error', text: 'Could not get your current location.' })
         } finally {
             setLoadingAction(null)
         }
@@ -285,6 +318,64 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         />
                         <p className="text-xs text-white/20 mt-1">Leave empty if not confirmed yet</p>
                     </div>
+                </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10">
+                <p className="text-white font-medium mb-3">Auto Attendance by Location</p>
+
+                <div className="space-y-3">
+                    <button
+                        onClick={() => setAutoLocationAttendance({ enabled: !autoLocationAttendance.enabled })}
+                        className={`w-full flex items-center justify-between p-3 rounded-xl border transition-colors ${autoLocationAttendance.enabled ? 'bg-green-500/10 border-green-500/30 text-green-300' : 'bg-black/20 border-white/10 text-white/70'}`}
+                    >
+                        <span>Enable auto-mark at class midpoint</span>
+                        <span className="text-xs font-mono">{autoLocationAttendance.enabled ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    <button
+                        onClick={handleSetCampusLocation}
+                        disabled={loadingAction === 'location'}
+                        className="w-full p-3 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 text-sm transition-colors disabled:opacity-50"
+                    >
+                        {loadingAction === 'location' ? 'Saving location...' : 'Use current location as campus'}
+                    </button>
+
+                    <div className="text-xs text-white/60">
+                        Campus: {autoLocationAttendance.campusLat != null && autoLocationAttendance.campusLng != null
+                            ? `${autoLocationAttendance.campusLat}, ${autoLocationAttendance.campusLng}`
+                            : 'Not set'}
+                    </div>
+
+                    <div>
+                        <label className="block text-white/40 text-xs mb-1.5">Allowed Radius: {autoLocationAttendance.radiusMeters} m</label>
+                        <input
+                            type="range"
+                            min="50"
+                            max="1000"
+                            step="25"
+                            value={autoLocationAttendance.radiusMeters}
+                            onChange={(e) => setAutoLocationAttendance({ radiusMeters: Number(e.target.value) })}
+                            className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-indigo-400"
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-white/40 text-xs mb-1.5">Midpoint Window: ±{autoLocationAttendance.midpointWindowMinutes} min</label>
+                        <input
+                            type="range"
+                            min="3"
+                            max="15"
+                            step="1"
+                            value={autoLocationAttendance.midpointWindowMinutes}
+                            onChange={(e) => setAutoLocationAttendance({ midpointWindowMinutes: Number(e.target.value) })}
+                            className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-indigo-400"
+                        />
+                    </div>
+
+                    <p className="text-[11px] text-white/40 leading-relaxed">
+                        The app checks your location around the class midpoint. If you are within radius, attendance is marked as present automatically.
+                    </p>
                 </div>
             </div>
 

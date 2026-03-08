@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, BookOpen, Home, TrendingUp, Calendar, Zap, History, Settings, Briefcase } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
@@ -18,10 +18,22 @@ import { HolidaysModal } from '@/components/HolidaysModal'
 import { EventsModal } from '@/components/EventsModal'
 import { PlacementPage } from '@/pages/PlacementPage'
 import { PartyPopper } from 'lucide-react'
+import { getCurrentPosition, getDistanceMeters, getMidpointClassCandidate } from '@/lib/locationAttendance'
 
 export function Dashboard() {
     const { user } = useAuthStore()
-    const { subjects, fetchSubjects, timetable, events, fetchEvents, holidays, fetchHolidays } = useAttendanceStore()
+    const {
+        subjects,
+        fetchSubjects,
+        timetable,
+        attendanceLogs,
+        events,
+        fetchEvents,
+        holidays,
+        fetchHolidays,
+        autoLocationAttendance,
+        markAttendance,
+    } = useAttendanceStore()
     const [showAddModal, setShowAddModal] = useState(false)
     const [showAddClassModal, setShowAddClassModal] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
@@ -29,6 +41,7 @@ export function Dashboard() {
     const [showHolidays, setShowHolidays] = useState(false)
     const [showEvents, setShowEvents] = useState(false)
     const [activeView, setActiveView] = useState<'dashboard' | 'placement'>('dashboard')
+    const autoMarkingInFlight = useRef(false)
 
     useEffect(() => {
         if (user) {
@@ -53,6 +66,68 @@ export function Dashboard() {
         const timer = setInterval(() => setCurrentTime(new Date()), 1000)
         return () => clearInterval(timer)
     }, [])
+
+    useEffect(() => {
+        if (!user || !autoLocationAttendance.enabled) return
+        if (autoLocationAttendance.campusLat == null || autoLocationAttendance.campusLng == null) return
+
+        let cancelled = false
+
+        const tryAutoMark = async () => {
+            if (cancelled || autoMarkingInFlight.current) return
+
+            const candidate = getMidpointClassCandidate({
+                now: new Date(),
+                timetable,
+                attendanceLogs,
+                windowMinutes: autoLocationAttendance.midpointWindowMinutes,
+            })
+
+            if (!candidate) return
+
+            autoMarkingInFlight.current = true
+            try {
+                const current = await getCurrentPosition()
+                const distance = getDistanceMeters(
+                    current.lat,
+                    current.lng,
+                    autoLocationAttendance.campusLat!,
+                    autoLocationAttendance.campusLng!,
+                )
+
+                if (distance <= autoLocationAttendance.radiusMeters) {
+                    await markAttendance(
+                        candidate.entry.subject_id,
+                        user.id,
+                        'present',
+                        format(new Date(), 'yyyy-MM-dd'),
+                        candidate.sessionNumber,
+                    )
+                }
+            } catch {
+                // Silent fail: user may deny location or GPS may be unavailable.
+            } finally {
+                autoMarkingInFlight.current = false
+            }
+        }
+
+        // run once immediately and then every minute
+        void tryAutoMark()
+        const interval = setInterval(() => {
+            void tryAutoMark()
+        }, 60_000)
+
+        return () => {
+            cancelled = true
+            clearInterval(interval)
+        }
+    }, [
+        user,
+        timetable,
+        attendanceLogs,
+        autoLocationAttendance,
+        markAttendance,
+    ])
 
     const today = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
