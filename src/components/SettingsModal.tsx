@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, User, Bell, Palette, Shield, LogOut, ChevronRight, ChevronLeft, GraduationCap } from 'lucide-react'
+import { X, User, Bell, Palette, Shield, LogOut, ChevronRight, ChevronLeft, GraduationCap, FileCheck2 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useAttendanceStore } from '@/stores/attendanceStore'
+import { usePlacementStore } from '@/stores/placementStore'
+import { useNotificationStore } from '@/stores/notificationStore'
+import { useSemesterStore } from '@/stores/semesterStore'
 import { EventsModal } from './EventsModal'
-import { generateAttendanceReportPdf } from '@/lib/attendanceReport'
+import { generateAttendanceReportPdf, generateFinalSemesterReportPdf } from '@/lib/attendanceReport'
 import { parseGoogleMapsLink } from '@/lib/locationAttendance'
 
 interface SettingsModalProps {
@@ -14,65 +17,44 @@ interface SettingsModalProps {
 
 type SettingsView = 'main' | 'account' | 'notifications' | 'appearance' | 'privacy' | 'academic'
 
-interface NotificationPrefs {
-    reminders: boolean
-    lowAttendance: boolean
-    weeklyReport: boolean
-}
-
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const { user, signOut, updateProfile, updatePassword: userActionUpdatePassword } = useAuthStore()
     const {
         subjects,
         attendanceLogs,
-        semesterSettings,
-        setSemesterSettings,
+        holidays,
+        events,
         autoLocationAttendance,
         setAutoLocationAttendance,
+        reset: resetAttendance,
     } = useAttendanceStore()
+    const { sessions: placementSessions, fetchSessions: fetchPlacementSessions, reset: resetPlacement } = usePlacementStore()
+    const {
+        permission,
+        preferences: notificationPreferences,
+        notifications: inAppNotifications,
+        requestPermission,
+        setPreferences: setNotificationPreferences,
+        markAllAsRead,
+        clearNotifications,
+        hydratePreferencesFromLegacySettings,
+    } = useNotificationStore()
+    const {
+        semesters,
+        activeSemesterId,
+        viewingSemesterId,
+        startNewSemester,
+        viewSemester,
+        restoreSemester,
+        deleteSemester,
+        updateSemesterDates,
+        error: semesterError,
+    } = useSemesterStore()
+    const activeSemester = semesters.find(s => s.id === activeSemesterId)
+    const viewingSemester = semesters.find(s => s.id === viewingSemesterId)
     const [currentView, setCurrentView] = useState<SettingsView>('main')
-    const [theme] = useState<'dark' | 'light' | 'system'>(() => {
-        if (typeof window !== 'undefined') {
-            return (localStorage.getItem('theme') as 'dark' | 'light' | 'system') || 'dark'
-        }
-        return 'dark'
-    })
     const [displayName, setDisplayName] = useState(user?.user_metadata?.full_name || user?.email?.split('@')[0] || '')
     const [campusLinkInput, setCampusLinkInput] = useState(autoLocationAttendance.campusMapLink || '')
-    const [notifications, setNotifications] = useState<NotificationPrefs>(() => {
-        if (typeof window !== 'undefined') {
-            const saved = localStorage.getItem('notifications')
-            if (saved) return JSON.parse(saved)
-        }
-        return {
-            reminders: true,
-            lowAttendance: true,
-            weeklyReport: false,
-        }
-    })
-
-    // Persist Theme
-    useEffect(() => {
-        localStorage.setItem('theme', theme)
-        if (theme === 'dark') {
-            document.documentElement.classList.add('dark')
-            document.documentElement.classList.remove('light')
-        } else if (theme === 'light') {
-            document.documentElement.classList.remove('dark')
-            document.documentElement.classList.add('light')
-        } else {
-            if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                document.documentElement.classList.add('dark')
-            } else {
-                document.documentElement.classList.remove('dark')
-            }
-        }
-    }, [theme])
-
-    // Persist Notifications
-    useEffect(() => {
-        localStorage.setItem('notifications', JSON.stringify(notifications))
-    }, [notifications])
     const [loadingAction, setLoadingAction] = useState<string | null>(null)
     const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
     const [isEventsModalOpen, setIsEventsModalOpen] = useState(false)
@@ -85,8 +67,23 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     }, [user])
 
     useEffect(() => {
+        if (isOpen && user) {
+            void fetchPlacementSessions(user.id)
+        }
+    }, [isOpen, user, fetchPlacementSessions])
+
+    useEffect(() => {
         setCampusLinkInput(autoLocationAttendance.campusMapLink || '')
     }, [autoLocationAttendance.campusMapLink])
+
+    useEffect(() => {
+        document.documentElement.classList.add('dark')
+        document.documentElement.classList.remove('light')
+    }, [])
+
+    useEffect(() => {
+        hydratePreferencesFromLegacySettings()
+    }, [hydratePreferencesFromLegacySettings])
 
     const handleClose = () => {
         setCurrentView('main')
@@ -131,6 +128,9 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             },
             subjects,
             attendanceLogs,
+            holidays,
+            events,
+            placementSessions,
             exportedAt: new Date().toISOString()
         }
 
@@ -158,6 +158,31 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             setActionMessage({ type: 'success', text: 'Attendance PDF report generated.' })
         } catch {
             setActionMessage({ type: 'error', text: 'Failed to generate report PDF.' })
+        } finally {
+            setLoadingAction(null)
+        }
+    }
+
+    const handleEndSemester = () => {
+        setLoadingAction('final-report')
+        try {
+            generateFinalSemesterReportPdf({
+                userName: user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Student',
+                userEmail: user?.email,
+                subjects,
+                attendanceLogs,
+                semester: {
+                    startDate: viewingSemester?.start_date ?? null,
+                    endDate: viewingSemester?.end_date || new Date(),
+                },
+                events,
+                holidays,
+                placementSessions,
+                generatedAt: new Date(),
+            })
+            setActionMessage({ type: 'success', text: 'Final semester report generated.' })
+        } catch {
+            setActionMessage({ type: 'error', text: 'Failed to generate final semester report.' })
         } finally {
             setLoadingAction(null)
         }
@@ -207,11 +232,63 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         setActionMessage({ type: 'success', text: 'Campus location saved from Google Maps link.' })
     }
 
-    const handleDeleteAccount = async () => {
-        if (!confirm('Are you sure you want to delete your account? This will wipe all your data locally. To fully delete your account, please contact support.')) return
+    const handleStartNewSemester = async () => {
+        if (!activeSemester) return
+        if (!confirm(`Archive "${activeSemester.name}" and start a fresh semester? Its data is kept and can be viewed or restored later.`)) return
+        const suggested = `Semester ${semesters.length + 1}`
+        const name = prompt('Name for the new semester:', suggested)
+        if (name === null) return
+        setLoadingAction('new-semester')
+        const ok = await startNewSemester(name.trim() || suggested)
+        setActionMessage(ok
+            ? { type: 'success', text: 'New semester started. Fresh slate!' }
+            : { type: 'error', text: semesterError || 'Failed to start new semester.' })
+        setLoadingAction(null)
+    }
 
-        // In a real app, we'd call an API. Here we'll wipe data we can access.
-        // For now, just sign out to simulate 'leaving'.
+    const handleViewSemester = async (id: string) => {
+        await viewSemester(id)
+        handleClose()
+    }
+
+    const handleRestoreSemester = async (id: string) => {
+        const target = semesters.find(s => s.id === id)
+        if (!target) return
+        if (!confirm(`Archive the current semester and make "${target.name}" active again?`)) return
+        setLoadingAction('restore-semester')
+        const ok = await restoreSemester(id)
+        setActionMessage(ok
+            ? { type: 'success', text: `"${target.name}" is now active.` }
+            : { type: 'error', text: 'Failed to restore semester.' })
+        setLoadingAction(null)
+    }
+
+    const handleDeleteSemester = async (id: string) => {
+        const target = semesters.find(s => s.id === id)
+        if (!target) return
+        if (!confirm(`Permanently delete "${target.name}" and ALL its subjects, attendance, and placement data?`)) return
+        if (!confirm('This cannot be undone. Really delete?')) return
+        setLoadingAction('delete-semester')
+        const ok = await deleteSemester(id)
+        setActionMessage(ok
+            ? { type: 'success', text: 'Semester deleted.' }
+            : { type: 'error', text: 'Failed to delete semester.' })
+        setLoadingAction(null)
+    }
+
+    const handleSignOutAndClearLocalData = async () => {
+        if (!confirm('Sign out and clear local attendance, placement, notification, and preference data from this device? Remote Supabase data will stay in your account.')) return
+
+        resetAttendance()
+        resetPlacement()
+        clearNotifications()
+        if (typeof window !== 'undefined') {
+            window.localStorage.removeItem('attendance-storage')
+            window.localStorage.removeItem('attendly-auth')
+            window.localStorage.removeItem('attendly-notification-center')
+            window.localStorage.removeItem('notifications')
+            window.localStorage.removeItem('theme')
+        }
         await signOut()
         onClose()
     }
@@ -297,7 +374,6 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 ))}
             </div>
 
-            {/* Sign Out */}
             <button
                 onClick={() => {
                     signOut()
@@ -319,6 +395,65 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const renderAcademicView = () => (
         <div className="space-y-4">
             <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                <p className="text-white font-medium mb-3">Semesters</p>
+
+                <div className="space-y-2 mb-3">
+                    {semesters.map((sem) => (
+                        <div
+                            key={sem.id}
+                            className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/20 border border-white/5"
+                        >
+                            <div className="min-w-0">
+                                <p className="text-white text-sm font-medium truncate">
+                                    {sem.name}
+                                    {sem.is_active ? (
+                                        <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-green-500/10 text-green-400 font-medium">Active</span>
+                                    ) : (
+                                        <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/50 font-medium">Archived</span>
+                                    )}
+                                </p>
+                                <p className="text-white/30 text-[11px]">
+                                    {sem.start_date || '—'} → {sem.end_date || 'present'}
+                                </p>
+                            </div>
+                            {!sem.is_active && (
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                        onClick={() => void handleViewSemester(sem.id)}
+                                        className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs transition-colors"
+                                    >
+                                        View
+                                    </button>
+                                    <button
+                                        onClick={() => void handleRestoreSemester(sem.id)}
+                                        disabled={loadingAction === 'restore-semester'}
+                                        className="px-2.5 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 text-xs transition-colors disabled:opacity-50"
+                                    >
+                                        Make Active
+                                    </button>
+                                    <button
+                                        onClick={() => void handleDeleteSemester(sem.id)}
+                                        disabled={loadingAction === 'delete-semester'}
+                                        className="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 text-xs transition-colors disabled:opacity-50"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+
+                <button
+                    onClick={() => void handleStartNewSemester()}
+                    disabled={loadingAction === 'new-semester' || !activeSemester}
+                    className="w-full p-3 rounded-xl bg-white text-black font-semibold text-sm hover:bg-white/90 transition-colors disabled:opacity-50"
+                >
+                    {loadingAction === 'new-semester' ? 'Starting...' : 'Start New Semester'}
+                </button>
+            </div>
+
+            <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                 <p className="text-white font-medium mb-3">Semester Schedule</p>
 
                 <div className="space-y-4">
@@ -326,8 +461,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <label className="block text-white/40 text-xs sm:text-sm mb-1.5">Start Date</label>
                         <input
                             type="date"
-                            value={semesterSettings.startDate || ''}
-                            onChange={(e) => setSemesterSettings({ ...semesterSettings, startDate: e.target.value || null })}
+                            value={viewingSemester?.start_date ?? ''}
+                            onChange={(e) => {
+                                const sem = viewingSemester ?? activeSemester
+                                if (sem) void updateSemesterDates(sem.id, { start_date: e.target.value || null })
+                            }}
                             className="w-full bg-black/20 text-white border border-white/10 rounded-xl px-4 py-2.5 focus:outline-none focus:border-white/20 transition-colors"
                         />
                     </div>
@@ -336,8 +474,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <label className="block text-white/40 text-xs sm:text-sm mb-1.5">End Date (Optional)</label>
                         <input
                             type="date"
-                            value={semesterSettings.endDate || ''}
-                            onChange={(e) => setSemesterSettings({ ...semesterSettings, endDate: e.target.value || null })}
+                            value={viewingSemester?.end_date ?? ''}
+                            onChange={(e) => {
+                                const sem = viewingSemester ?? activeSemester
+                                if (sem) void updateSemesterDates(sem.id, { end_date: e.target.value || null })
+                            }}
                             className="w-full bg-black/20 text-white border border-white/10 rounded-xl px-4 py-2.5 focus:outline-none focus:border-white/20 transition-colors"
                         />
                         <p className="text-xs text-white/20 mt-1">Leave empty if not confirmed yet</p>
@@ -428,6 +569,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </p>
             </div>
 
+            {actionMessage && (
+                <p className={`text-xs sm:text-sm text-center ${actionMessage.type === 'success' ? 'text-green-400' : 'text-red-400'}`}>
+                    {actionMessage.text}
+                </p>
+            )}
+
             <button
                 onClick={() => setIsEventsModalOpen(true)}
                 className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-400 font-medium transition-all flex items-center justify-between group"
@@ -516,16 +663,77 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             <div className="space-y-3">
                 <div className="flex items-center justify-between p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
                     <div>
+                        <p className="text-white font-medium">Browser Notifications</p>
+                        <p className="text-white/40 text-xs sm:text-sm">System alerts when permission is granted</p>
+                    </div>
+                    <button
+                        onClick={async () => {
+                            if (!notificationPreferences.browser) {
+                                await requestPermission()
+                            }
+                            setNotificationPreferences({ browser: !notificationPreferences.browser })
+                        }}
+                        className={`w-12 h-7 rounded-full transition-colors ${notificationPreferences.browser ? 'bg-green-500' : 'bg-white/10'}`}
+                    >
+                        <motion.div
+                            className="w-5 h-5 bg-white rounded-full shadow-lg"
+                            animate={{ x: notificationPreferences.browser ? 26 : 4 }}
+                        />
+                    </button>
+                </div>
+
+                <div className="flex items-center justify-between p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <div>
+                        <p className="text-white font-medium">In-App Notifications</p>
+                        <p className="text-white/40 text-xs sm:text-sm">Keep alerts in the local notification center</p>
+                    </div>
+                    <button
+                        onClick={() => setNotificationPreferences({ inApp: !notificationPreferences.inApp })}
+                        className={`w-12 h-7 rounded-full transition-colors ${notificationPreferences.inApp ? 'bg-green-500' : 'bg-white/10'}`}
+                    >
+                        <motion.div
+                            className="w-5 h-5 bg-white rounded-full shadow-lg"
+                            animate={{ x: notificationPreferences.inApp ? 26 : 4 }}
+                        />
+                    </button>
+                </div>
+
+                <div className="p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <div className="flex items-center justify-between mb-2">
+                        <p className="text-white font-medium">Notification Center</p>
+                        <span className="text-xs text-white/40">{permission}</span>
+                    </div>
+                    <p className="text-white/40 text-xs sm:text-sm mb-3">
+                        {inAppNotifications.length} saved alert{inAppNotifications.length === 1 ? '' : 's'} on this device.
+                    </p>
+                    <div className="flex gap-2">
+                        <button
+                            onClick={markAllAsRead}
+                            className="flex-1 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 text-xs transition-colors"
+                        >
+                            Mark Read
+                        </button>
+                        <button
+                            onClick={clearNotifications}
+                            className="flex-1 p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 text-xs transition-colors"
+                        >
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 border border-white/10">
+                    <div>
                         <p className="text-white font-medium">Class Reminders</p>
                         <p className="text-white/40 text-xs sm:text-sm">Get reminded before classes</p>
                     </div>
                     <button
-                        onClick={() => setNotifications((n) => ({ ...n, reminders: !n.reminders }))}
-                        className={`w-12 h-7 rounded-full transition-colors ${notifications.reminders ? 'bg-green-500' : 'bg-white/10'}`}
+                        onClick={() => setNotificationPreferences({ classReminders: !notificationPreferences.classReminders })}
+                        className={`w-12 h-7 rounded-full transition-colors ${notificationPreferences.classReminders ? 'bg-green-500' : 'bg-white/10'}`}
                     >
                         <motion.div
                             className="w-5 h-5 bg-white rounded-full shadow-lg"
-                            animate={{ x: notifications.reminders ? 26 : 4 }}
+                            animate={{ x: notificationPreferences.classReminders ? 26 : 4 }}
                         />
                     </button>
                 </div>
@@ -536,12 +744,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <p className="text-white/40 text-xs sm:text-sm">Warn when below threshold</p>
                     </div>
                     <button
-                        onClick={() => setNotifications((n) => ({ ...n, lowAttendance: !n.lowAttendance }))}
-                        className={`w-12 h-7 rounded-full transition-colors ${notifications.lowAttendance ? 'bg-green-500' : 'bg-white/10'}`}
+                        onClick={() => setNotificationPreferences({ lowAttendance: !notificationPreferences.lowAttendance })}
+                        className={`w-12 h-7 rounded-full transition-colors ${notificationPreferences.lowAttendance ? 'bg-green-500' : 'bg-white/10'}`}
                     >
                         <motion.div
                             className="w-5 h-5 bg-white rounded-full shadow-lg"
-                            animate={{ x: notifications.lowAttendance ? 26 : 4 }}
+                            animate={{ x: notificationPreferences.lowAttendance ? 26 : 4 }}
                         />
                     </button>
                 </div>
@@ -552,12 +760,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                         <p className="text-white/40 text-xs sm:text-sm">Receive weekly summaries</p>
                     </div>
                     <button
-                        onClick={() => setNotifications((n) => ({ ...n, weeklyReport: !n.weeklyReport }))}
-                        className={`w-12 h-7 rounded-full transition-colors ${notifications.weeklyReport ? 'bg-green-500' : 'bg-white/10'}`}
+                        onClick={() => setNotificationPreferences({ weeklyReport: !notificationPreferences.weeklyReport })}
+                        className={`w-12 h-7 rounded-full transition-colors ${notificationPreferences.weeklyReport ? 'bg-green-500' : 'bg-white/10'}`}
                     >
                         <motion.div
                             className="w-5 h-5 bg-white rounded-full shadow-lg"
-                            animate={{ x: notifications.weeklyReport ? 26 : 4 }}
+                            animate={{ x: notificationPreferences.weeklyReport ? 26 : 4 }}
                         />
                     </button>
                 </div>
@@ -599,6 +807,20 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </button>
 
                 <button
+                    onClick={handleEndSemester}
+                    disabled={loadingAction === 'final-report'}
+                    className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 font-medium transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <p className="font-medium flex items-center gap-2">
+                        <FileCheck2 className="w-4 h-4" />
+                        End Semester & Generate Final Report
+                    </p>
+                    <p className="text-emerald-200/70 text-sm">
+                        Downloads a final report with semester attendance, events, holidays, and placement stats.
+                    </p>
+                </button>
+
+                <button
                     onClick={handleExportData}
                     className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-medium transition-all text-left"
                 >
@@ -613,11 +835,11 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 )}
 
                 <button
-                    onClick={handleDeleteAccount}
+                    onClick={handleSignOutAndClearLocalData}
                     className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-medium transition-all text-left"
                 >
-                    <p className="font-medium">Delete Account</p>
-                    <p className="text-red-400/60 text-sm">Permanently remove all data (Local & Sign Out)</p>
+                    <p className="font-medium">Sign Out & Clear Local Data</p>
+                    <p className="text-red-400/60 text-sm">Clears this device only. Remote Supabase data stays in your account.</p>
                 </button>
             </div>
         </>
