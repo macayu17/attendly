@@ -79,6 +79,15 @@ end $$;
 create or replace function set_active_semester(p_semester_id uuid)
 returns void language plpgsql security invoker as $$
 begin
+  -- Guard: target must exist and belong to the caller, otherwise the
+  -- deactivation below would leave the user with zero active semesters.
+  if not exists (
+    select 1 from semesters
+    where id = p_semester_id and user_id = (select auth.uid())
+  ) then
+    raise exception 'Semester not found';
+  end if;
+
   update semesters set is_active = false, end_date = current_date
    where user_id = (select auth.uid()) and is_active and id <> p_semester_id;
   update semesters set is_active = true, end_date = null
@@ -95,7 +104,11 @@ Both verify `user_id = auth.uid()` in every statement, so users can only touch t
 3. Add `semester_id` columns nullable, backfill each table from the user's seeded semester, then `ALTER ... SET NOT NULL`.
 4. Users with zero rows get nothing from SQL — the client auto-creates their first semester on next load (§4.3).
 
-Also update `supabase/schema.sql` (full current-state script) and `supabase/reset.sql` (drop `semesters` last / first in dependency order as appropriate). Update README Database section.
+Also update:
+
+- `supabase/schema.sql` — create `semesters` (with index, RLS, RPCs) **before** `subjects`, since the five data tables reference it.
+- `supabase/reset.sql` — append `DROP TABLE IF EXISTS semesters CASCADE;` after the existing drops (all statements use CASCADE, so dependents are unaffected by order).
+- README Database section.
 
 ## 4. Client architecture
 
