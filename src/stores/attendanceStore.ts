@@ -150,8 +150,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                     set({
                         subjects: subjectsWithStats,
                         attendanceLogs: logs || [],
-                        loading: false,
-                        ...(sid ? { semesterId: sid } : {}),
+                        loading: false
                     })
                 } catch (error) {
                     set({ error: (error as Error).message, loading: false })
@@ -199,11 +198,12 @@ export const useAttendanceStore = create<AttendanceState>()(
                     set(readOnlyError)
                     return
                 }
+                const sid = get().semesterId
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
                         .from('subjects')
-                        .insert({ ...subject, ...(get().semesterId ? { semester_id: get().semesterId! } : {}) })
+                        .insert({ ...subject, ...(sid ? { semester_id: sid } : {}) })
                         .select()
                         .single()
 
@@ -344,11 +344,12 @@ export const useAttendanceStore = create<AttendanceState>()(
                     set(readOnlyError)
                     return
                 }
+                const sid = get().semesterId
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
                         .from('holidays')
-                        .insert({ ...holiday, ...(get().semesterId ? { semester_id: get().semesterId! } : {}) })
+                        .insert({ ...holiday, ...(sid ? { semester_id: sid } : {}) })
                         .select()
                         .single()
 
@@ -409,11 +410,12 @@ export const useAttendanceStore = create<AttendanceState>()(
                     set(readOnlyError)
                     return
                 }
+                const sid = get().semesterId
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
                         .from('events')
-                        .insert({ ...event, ...(get().semesterId ? { semester_id: get().semesterId! } : {}) })
+                        .insert({ ...event, ...(sid ? { semester_id: sid } : {}) })
                         .select()
                         .single()
 
@@ -469,6 +471,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                     set(readOnlyError)
                     return false
                 }
+                const sid = get().semesterId
                 const markedAt = date || getLocalDateString()
 
                 try {
@@ -507,7 +510,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                                 status,
                                 marked_at: markedAt,
                                 session_number: sessionNumber,
-                                ...(get().semesterId ? { semester_id: get().semesterId! } : {}),
+                                ...(sid ? { semester_id: sid } : {}),
                             })
                             .select()
                             .single()
@@ -618,6 +621,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                 semesterSettings: state.semesterSettings,
                 autoLocationAttendance: state.autoLocationAttendance,
                 semesterId: state.semesterId,
+                readOnly: state.readOnly,
             }),
         }
     )
