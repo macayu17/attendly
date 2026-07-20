@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Semester } from '@/lib/database.types'
+import { getLocalDateString } from '@/lib/date'
 
 const db = vi.hoisted(() => ({
   from: vi.fn(),
@@ -159,6 +160,7 @@ describe('semesterStore', () => {
     expect(state.activeSemesterId).toBe('sem-3')
     expect(state.viewingSemesterId).toBe('sem-3')
     expect(state.semesters.find(s => s.id === 'sem-2')?.is_active).toBe(false)
+    expect(state.semesters.find(s => s.id === 'sem-2')?.end_date).toBe(getLocalDateString())
     expect(useAttendanceStore.getState().semesterId).toBe('sem-3')
     expect(useAttendanceStore.getState().subjects).toEqual([])
     expect(useAttendanceStore.getState().readOnly).toBe(false)

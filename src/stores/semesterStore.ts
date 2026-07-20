@@ -29,6 +29,11 @@ interface SemesterState {
  * Points the data stores at a semester and loads its data.
  * Resets cached data only when switching to a different semester,
  * so a plain reload keeps the persisted cache for instant paint.
+ *
+ * Contract: fetchSubjects runs first because it is the fetch that clears
+ * the attendance store's error state on entry.
+ * The reset-skip keys on attendance.semesterId — correct because placement
+ * has no persist layer and both stores are set in the same synchronous block.
  */
 const loadSemesterData = async (userId: string, semesterId: string, readOnly: boolean) => {
     const attendance = useAttendanceStore.getState()
@@ -141,6 +146,7 @@ export const useSemesterStore = create<SemesterState>()(
             },
 
             startNewSemester: async (name: string) => {
+                if (get().loading) return false
                 const trimmed = name.trim()
                 if (!trimmed) {
                     set({ error: 'Semester name is required' })
@@ -153,10 +159,16 @@ export const useSemesterStore = create<SemesterState>()(
                     return false
                 }
                 const created = data as Semester
+                const previousActiveId = get().activeSemesterId
+                const today = getLocalDateString()
                 set(s => ({
                     semesters: [
                         created,
-                        ...s.semesters.map(sem => ({ ...sem, is_active: false })),
+                        ...s.semesters.map(sem => ({
+                            ...sem,
+                            is_active: false,
+                            end_date: sem.id === previousActiveId ? today : sem.end_date,
+                        })),
                     ],
                     activeSemesterId: created.id,
                     viewingSemesterId: created.id,
@@ -177,6 +189,7 @@ export const useSemesterStore = create<SemesterState>()(
             },
 
             restoreSemester: async (id: string) => {
+                if (get().loading) return false
                 if (id === get().activeSemesterId) return true
                 const target = get().semesters.find(s => s.id === id)
                 if (!target) {

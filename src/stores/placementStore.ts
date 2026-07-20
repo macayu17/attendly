@@ -47,6 +47,7 @@ export const usePlacementStore = create<PlacementState>()((set, get) => ({
             const { data, error } = await query.order('date', { ascending: false })
 
             if (error) throw error
+            if (sid && get().semesterId !== sid) return
             set({ sessions: data || [], loading: false })
         } catch (err) {
             set({ error: getErrorMessage(err), loading: false })

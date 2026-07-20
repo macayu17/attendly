@@ -147,6 +147,8 @@ export const useAttendanceStore = create<AttendanceState>()(
                         }
                     })
 
+                    if (sid && get().semesterId !== sid) return
+
                     set({
                         subjects: subjectsWithStats,
                         attendanceLogs: logs || [],
@@ -169,6 +171,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                         .order('marked_at', { ascending: false })
 
                     if (error) throw error
+                    if (sid && get().semesterId !== sid) return
                     set({ attendanceLogs: data || [] })
                 } catch (error) {
                     set({ error: (error as Error).message })
@@ -333,6 +336,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                         .order('date', { ascending: true })
 
                     if (error) throw error
+                    if (sid && get().semesterId !== sid) return
                     set({ holidays: data || [] })
                 } catch (error) {
                     set({ error: (error as Error).message })
@@ -399,6 +403,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                         .order('start_date', { ascending: true })
 
                     if (error) throw error
+                    if (sid && get().semesterId !== sid) return
                     set({ events: data || [] })
                 } catch (error) {
                     set({ error: (error as Error).message })

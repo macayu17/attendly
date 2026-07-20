@@ -17,7 +17,23 @@ import { usePlacementStore } from '@/stores/placementStore'
 const makeSelectChain = () => {
   const chain = {
     eq: vi.fn(),
-    order: vi.fn(async () => ({ data: [], error: null })),
+    order: vi.fn(async () => ({
+      data: [
+        {
+          id: 'session-1',
+          user_id: 'user-1',
+          name: 'Aptitude',
+          date: '2026-07-21',
+          start_time: null,
+          end_time: null,
+          notes: null,
+          status: 'pending',
+          semester_id: 'sem-1',
+          created_at: '2026-07-20T00:00:00.000Z',
+        },
+      ],
+      error: null,
+    })),
   }
   chain.eq.mockImplementation((col: string, val: unknown) => {
     db.eqCalls.push([col, val])
@@ -75,6 +91,14 @@ describe('placementStore semester scoping', () => {
 
     expect(ok).toBe(true)
     expect(db.insertedRows[0]).toMatchObject({ semester_id: 'sem-1' })
+  })
+
+  it('discards fetch results when the semester changed mid-flight', async () => {
+    usePlacementStore.setState({ semesterId: 'sem-B' })
+
+    await usePlacementStore.getState().fetchSessions('user-1', 'sem-A')
+
+    expect(usePlacementStore.getState().sessions).toEqual([])
   })
 
   it('rejects inserts when read-only', async () => {
