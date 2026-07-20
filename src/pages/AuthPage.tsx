@@ -25,19 +25,19 @@ export function AuthPage() {
     }
 
     return (
-        <div className="min-h-screen bg-ambient flex items-center justify-center p-6 relative overflow-hidden">
+        <div className="min-h-screen bg-ambient flex items-center justify-center px-4 py-6 relative overflow-hidden">
 
             {/* Ambient Globs specifically for Auth */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80vw] h-[80vw] max-w-[500px] max-h-[500px] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
 
             {/* Glass Card */}
             <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5, ease: "circOut" }}
-                className="w-full max-w-sm relative z-10"
+                className="w-full max-w-[calc(100vw-2rem)] sm:max-w-sm relative z-10 min-w-0"
             >
-                <div className="glass-card p-8 border-white/10 backdrop-blur-2xl bg-black/40 shadow-2xl">
+                <div className="glass-card p-5 sm:p-8 border-white/10 backdrop-blur-2xl bg-black/40 shadow-2xl">
                     <div className="text-center mb-8">
                         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white mb-6 shadow-lg shadow-indigo-500/30 ring-4 ring-white/10 p-4">
                             <img src="/logo.svg" alt="Logo" className="w-full h-full object-contain brightness-0 invert" />

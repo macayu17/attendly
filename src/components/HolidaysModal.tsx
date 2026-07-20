@@ -12,7 +12,7 @@ interface HolidaysModalProps {
 
 export function HolidaysModal({ isOpen, onClose }: HolidaysModalProps) {
     const { user } = useAuthStore()
-    const { holidays, fetchHolidays, addHoliday, deleteHoliday, loading } = useAttendanceStore()
+    const { holidays, fetchHolidays, addHoliday, deleteHoliday, loading, readOnly } = useAttendanceStore()
     const [name, setName] = useState('')
     const [date, setDate] = useState('')
 
@@ -99,7 +99,7 @@ export function HolidaysModal({ isOpen, onClose }: HolidaysModalProps) {
                                     </div>
                                     <button
                                         type="submit"
-                                        disabled={loading}
+                                        disabled={loading || readOnly}
                                         className="btn btn-primary w-full h-10 rounded-xl text-sm font-medium flex items-center justify-center gap-2"
                                     >
                                         <Plus className="w-4 h-4" />
@@ -133,6 +133,7 @@ export function HolidaysModal({ isOpen, onClose }: HolidaysModalProps) {
                                                     </div>
                                                     <button
                                                         onClick={() => handleDelete(holiday.id)}
+                                                        disabled={readOnly}
                                                         className="p-2 text-muted hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all hover:bg-white/5 rounded-lg"
                                                     >
                                                         <Trash2 className="w-4 h-4" />

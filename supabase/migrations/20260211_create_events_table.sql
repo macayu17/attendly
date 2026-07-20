@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS events (
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
   event_type TEXT CHECK (event_type IN ('exam', 'event', 'placement', 'other')) DEFAULT 'event',
+  counts_attendance BOOLEAN NOT NULL DEFAULT FALSE,
   description TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   CHECK (end_date >= start_date)
@@ -15,7 +16,12 @@ CREATE TABLE IF NOT EXISTS events (
 -- Enable RLS
 ALTER TABLE events ENABLE ROW LEVEL SECURITY;
 
--- create policies
+DROP POLICY IF EXISTS "Users can view their own events" ON events;
+DROP POLICY IF EXISTS "Users can create their own events" ON events;
+DROP POLICY IF EXISTS "Users can update their own events" ON events;
+DROP POLICY IF EXISTS "Users can delete their own events" ON events;
+
+-- Create policies
 CREATE POLICY "Users can view their own events"
   ON events FOR SELECT
   USING ((select auth.uid()) = user_id);

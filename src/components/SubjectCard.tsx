@@ -25,7 +25,7 @@ interface SubjectCardProps {
 }
 
 export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
-    const { markAttendance, deleteSubject, loading, attendanceLogs, deleteAttendanceLog } = useAttendanceStore()
+    const { markAttendance, deleteSubject, loading, attendanceLogs, deleteAttendanceLog, readOnly } = useAttendanceStore()
     const { user } = useAuthStore()
     const [showEditModal, setShowEditModal] = useState(false)
     const { message, flash } = useMarkFeedback()
@@ -77,8 +77,8 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
             >
                 <div className="flex justify-between items-start mb-2 md:mb-4">
                     <div
-                        className="flex-1 cursor-pointer min-w-0" // added min-w-0
-                        onClick={() => setShowEditModal(true)}
+                        className={`flex-1 min-w-0 ${readOnly ? '' : 'cursor-pointer'}`} // added min-w-0
+                        onClick={() => !readOnly && setShowEditModal(true)}
                     >
                         <div className="flex items-center gap-2 mb-1">
                             <span
@@ -102,7 +102,8 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
                         </div>
                     </div>
 
-                    <div className="absolute top-4 right-4 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                    {/* ponytail: archived semesters are read-only, so hide edit/delete entirely */}
+                    <div className={`absolute top-4 right-4 items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10 ${readOnly ? 'hidden' : 'flex'}`}>
                         <button
                             onClick={() => setShowEditModal(true)}
                             className="p-2 rounded-full bg-black/50 hover:bg-black/70 text-white/80 hover:text-white transition-colors backdrop-blur-sm"
@@ -146,7 +147,7 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
                     <div className="flex flex-row gap-1 shrink-0 ml-1">
                         <button
                             onClick={() => !blockingEvent && handleMark('present')}
-                            disabled={loading || !!blockingEvent}
+                            disabled={loading || readOnly || !!blockingEvent}
                             className={`w-7 h-7 rounded-md flex items-center justify-center transition-all duration-200 ${todayLog?.status === 'present'
                                 ? 'bg-green-500 text-white shadow-[0_0_8px_rgba(34,197,94,0.4)]'
                                 : blockingEvent
@@ -159,7 +160,7 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
                         </button>
                         <button
                             onClick={() => !blockingEvent && handleMark('absent')}
-                            disabled={loading || !!blockingEvent}
+                            disabled={loading || readOnly || !!blockingEvent}
                             className={`w-7 h-7 rounded-md flex items-center justify-center transition-all duration-200 ${todayLog?.status === 'absent'
                                 ? 'bg-red-500 text-white shadow-[0_0_8px_rgba(239,68,68,0.4)]'
                                 : blockingEvent
@@ -172,7 +173,7 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
                         </button>
                         <button
                             onClick={() => !blockingEvent && handleMark('cancelled')}
-                            disabled={loading || !!blockingEvent}
+                            disabled={loading || readOnly || !!blockingEvent}
                             className={`w-7 h-7 rounded-md flex items-center justify-center transition-all duration-200 ${todayLog?.status === 'cancelled'
                                 ? 'bg-white/20 text-white shadow-[0_0_8px_rgba(255,255,255,0.1)]'
                                 : blockingEvent
@@ -213,7 +214,7 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
                 <div className="hidden md:grid grid-cols-3 gap-2">
                     <button
                         onClick={() => !blockingEvent && handleMark('present')}
-                        disabled={loading || !!blockingEvent}
+                        disabled={loading || readOnly || !!blockingEvent}
                         className={`btn glass-panel border-0 py-2 rounded-xl flex justify-center transition-all duration-200 ${todayLog?.status === 'present'
                             ? 'bg-green-500 text-white shadow-[0_0_15px_rgba(34,197,94,0.4)]'
                             : blockingEvent
@@ -227,7 +228,7 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
 
                     <button
                         onClick={() => !blockingEvent && handleMark('absent')}
-                        disabled={loading || !!blockingEvent}
+                        disabled={loading || readOnly || !!blockingEvent}
                         className={`btn glass-panel border-0 py-2 rounded-xl flex justify-center transition-all duration-200 ${todayLog?.status === 'absent'
                             ? 'bg-red-500 text-white shadow-[0_0_15px_rgba(239,68,68,0.4)]'
                             : blockingEvent
@@ -241,7 +242,7 @@ export function SubjectCard({ subject, index = 0 }: SubjectCardProps) {
 
                     <button
                         onClick={() => !blockingEvent && handleMark('cancelled')}
-                        disabled={loading || !!blockingEvent}
+                        disabled={loading || readOnly || !!blockingEvent}
                         className={`btn glass-panel border-0 py-2 rounded-xl flex justify-center transition-all duration-200 ${todayLog?.status === 'cancelled'
                             ? 'bg-white/20 text-white shadow-[0_0_15px_rgba(255,255,255,0.1)]'
                             : blockingEvent

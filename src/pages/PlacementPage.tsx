@@ -8,7 +8,7 @@ import { format, parseISO, isToday, isTomorrow, isYesterday, parse } from 'date-
 
 export function PlacementPage() {
     const { user } = useAuthStore()
-    const { sessions, loading, fetchSessions, updateSessionStatus, deleteSession } = usePlacementStore()
+    const { sessions, loading, fetchSessions, updateSessionStatus, deleteSession, readOnly } = usePlacementStore()
     const [showAddModal, setShowAddModal] = useState(false)
 
     // Track expanded dates
@@ -137,7 +137,8 @@ export function PlacementPage() {
                 <h2 className="text-base md:text-xl font-bold text-white">Sessions</h2>
                 <button
                     onClick={() => setShowAddModal(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 md:px-4 md:py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-semibold text-xs md:text-sm hover:from-amber-600 hover:to-orange-700 transition-all shadow-lg shadow-amber-500/20"
+                    disabled={readOnly}
+                    className="flex items-center gap-1.5 px-3 py-1.5 md:px-4 md:py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-semibold text-xs md:text-sm hover:from-amber-600 hover:to-orange-700 transition-all shadow-lg shadow-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                     <Plus className="w-3.5 h-3.5 md:w-4 md:h-4" />
                     Add
@@ -258,7 +259,7 @@ export function PlacementPage() {
                                                         <div className="flex items-center gap-1 shrink-0">
                                                             <button
                                                                 onClick={() => updateSessionStatus(session.id, session.status === 'attended' ? 'pending' : 'attended')}
-                                                                disabled={loading}
+                                                                disabled={loading || readOnly}
                                                                 className={`p-1.5 rounded-lg transition-colors ${session.status === 'attended'
                                                                     ? 'bg-green-500 text-white'
                                                                     : 'bg-green-500/10 text-green-400 hover:bg-green-500/20'
@@ -268,7 +269,7 @@ export function PlacementPage() {
                                                             </button>
                                                             <button
                                                                 onClick={() => updateSessionStatus(session.id, session.status === 'missed' ? 'pending' : 'missed')}
-                                                                disabled={loading}
+                                                                disabled={loading || readOnly}
                                                                 className={`p-1.5 rounded-lg transition-colors ${session.status === 'missed'
                                                                     ? 'bg-red-500 text-white'
                                                                     : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
@@ -280,7 +281,7 @@ export function PlacementPage() {
                                                                 onClick={() => {
                                                                     if (confirm('Delete this session?')) deleteSession(session.id)
                                                                 }}
-                                                                disabled={loading}
+                                                                disabled={loading || readOnly}
                                                                 className="p-1.5 rounded-lg text-muted hover:text-red-400 hover:bg-red-500/10 transition-all md:opacity-0 md:group-hover:opacity-100"
                                                             >
                                                                 <Trash2 className="w-3.5 h-3.5" />
