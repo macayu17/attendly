@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { supabase } from '@/lib/supabase'
+import { getLocalDateString } from '@/lib/date'
 import type { Subject, AttendanceLog, TimetableEntry, Holiday, Event } from '@/lib/database.types'
 
 interface SubjectWithStats extends Subject {
@@ -42,7 +43,7 @@ interface AttendanceState {
     fetchTimetable: (subjectIds: string[]) => Promise<void>
     fetchEvents: (userId: string) => Promise<void>
 
-    addSubject: (subject: Omit<Subject, 'id' | 'created_at'>) => Promise<void>
+    addSubject: (subject: Omit<Subject, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     updateSubject: (id: string, updates: Partial<Subject>) => Promise<void>
     deleteSubject: (id: string) => Promise<void>
 
@@ -50,11 +51,11 @@ interface AttendanceState {
     deleteTimetableEntry: (id: string) => Promise<void>
 
 
-    addHoliday: (holiday: Omit<Holiday, 'id' | 'created_at'>) => Promise<void>
+    addHoliday: (holiday: Omit<Holiday, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     deleteHoliday: (id: string) => Promise<void>
     fetchHolidays: (userId: string) => Promise<void>
 
-    addEvent: (event: Omit<Event, 'id' | 'created_at'>) => Promise<void>
+    addEvent: (event: Omit<Event, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     deleteEvent: (id: string) => Promise<void>
 
     setSemesterSettings: (settings: { startDate: string | null, endDate: string | null }) => void
@@ -407,19 +408,22 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             markAttendance: async (subjectId, userId, status, date, sessionNumber = 1) => {
-                const markedAt = date || new Date().toISOString().split('T')[0]
+                const markedAt = date || getLocalDateString()
 
                 try {
                     let updatedLog: AttendanceLog
 
                     // Check if already marked for this date AND session
-                    const { data: existing } = await supabase
+                    const { data: existing, error: existingError } = await supabase
                         .from('attendance_logs')
                         .select('*')
                         .eq('subject_id', subjectId)
+                        .eq('user_id', userId)
                         .eq('marked_at', markedAt)
                         .eq('session_number', sessionNumber)
-                        .single()
+                        .maybeSingle()
+
+                    if (existingError) throw existingError
 
                     if (existing) {
                         // Update existing

@@ -8,7 +8,7 @@ interface PlacementState {
     error: string | null
 
     fetchSessions: (userId: string) => Promise<void>
-    addSession: (session: Omit<PlacementSession, 'id' | 'created_at'>) => Promise<boolean>
+    addSession: (session: Omit<PlacementSession, 'id' | 'created_at' | 'semester_id'>) => Promise<boolean>
     updateSessionStatus: (id: string, status: 'pending' | 'attended' | 'missed') => Promise<boolean>
     deleteSession: (id: string) => Promise<boolean>
     clearError: () => void
