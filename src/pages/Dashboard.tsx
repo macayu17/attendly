@@ -43,6 +43,7 @@ export function Dashboard() {
     } = useSemesterStore()
     const isViewingArchive = viewingSemesterId !== null && viewingSemesterId !== activeSemesterId
     const viewingSemester = semesters.find(s => s.id === viewingSemesterId)
+    const userId = user?.id
     const [showAddModal, setShowAddModal] = useState(false)
     const [showAddClassModal, setShowAddClassModal] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
@@ -54,10 +55,10 @@ export function Dashboard() {
     const lastAutoNoticeKey = useRef<string | null>(null)
 
     useEffect(() => {
-        if (user) {
-            void initializeSemesters(user.id)
+        if (userId) {
+            void initializeSemesters(userId)
         }
-    }, [user, initializeSemesters])
+    }, [userId, initializeSemesters])
 
     // Calc Stats
     const totalPresent = subjects.reduce((sum, s) => sum + s.present, 0)
@@ -506,9 +507,13 @@ export function Dashboard() {
                                 <div className="w-20 h-20 bg-gradient-to-br from-white/5 to-white/10 rounded-2xl flex items-center justify-center mx-auto mb-8">
                                     <BookOpen className="w-10 h-10 text-muted" />
                                 </div>
-                                <h3 className="text-2xl font-semibold text-white mb-3">No subjects tracked yet</h3>
+                                <h3 className="text-2xl font-semibold text-white mb-3">
+                                    {isViewingArchive ? 'No subjects in this semester' : 'No subjects tracked yet'}
+                                </h3>
                                 <p className="text-muted text-base mb-8 max-w-md mx-auto">
-                                    Add your first subject to start tracking attendance and calculating safe bunks.
+                                    {isViewingArchive
+                                        ? 'This archived semester has no subjects to show.'
+                                        : 'Add your first subject to start tracking attendance and calculating safe bunks.'}
                                 </p>
                                 {!isViewingArchive && (
                                     <button
