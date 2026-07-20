@@ -32,7 +32,7 @@ LEFT JOIN (
   GROUP BY user_id
 ) l ON l.user_id = u.user_id
 WHERE NOT EXISTS (
-  SELECT 1 FROM semesters s WHERE s.user_id = u.user_id
+  SELECT 1 FROM semesters s WHERE s.user_id = u.user_id AND s.is_active
 );
 
 -- Scope existing tables by semester
@@ -67,6 +67,7 @@ ALTER TABLE placement_sessions ALTER COLUMN semester_id SET NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_placement_sessions_semester_id ON placement_sessions(semester_id);
 
 -- Exactly one active semester per user
+CREATE INDEX IF NOT EXISTS idx_semesters_user_id ON semesters(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_semesters_one_active_per_user
   ON semesters(user_id) WHERE is_active;
 
