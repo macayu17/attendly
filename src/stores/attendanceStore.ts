@@ -27,6 +27,8 @@ interface AttendanceState {
     attendanceLogs: AttendanceLog[]
     holidays: Holiday[]
     events: Event[]
+    semesterId: string | null
+    readOnly: boolean
     semesterSettings: {
         startDate: string | null
         endDate: string | null
@@ -38,10 +40,10 @@ interface AttendanceState {
     error: string | null
 
     // Actions
-    fetchSubjects: (userId: string) => Promise<void>
-    fetchAttendanceLogs: (userId: string) => Promise<void>
+    fetchSubjects: (userId: string, semesterId?: string) => Promise<void>
+    fetchAttendanceLogs: (userId: string, semesterId?: string) => Promise<void>
     fetchTimetable: (subjectIds: string[]) => Promise<void>
-    fetchEvents: (userId: string) => Promise<void>
+    fetchEvents: (userId: string, semesterId?: string) => Promise<void>
 
     addSubject: (subject: Omit<Subject, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     updateSubject: (id: string, updates: Partial<Subject>) => Promise<void>
@@ -53,7 +55,7 @@ interface AttendanceState {
 
     addHoliday: (holiday: Omit<Holiday, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     deleteHoliday: (id: string) => Promise<void>
-    fetchHolidays: (userId: string) => Promise<void>
+    fetchHolidays: (userId: string, semesterId?: string) => Promise<void>
 
     addEvent: (event: Omit<Event, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     deleteEvent: (id: string) => Promise<void>
@@ -74,6 +76,8 @@ const initialState = {
     attendanceLogs: [],
     holidays: [],
     events: [],
+    semesterId: null,
+    readOnly: false,
     loading: false,
     error: null,
     semesterSettings: {
@@ -90,31 +94,38 @@ const initialState = {
     }
 }
 
+const readOnlyError = { error: 'This semester is archived (read-only)', loading: false } as const
+
 export const useAttendanceStore = create<AttendanceState>()(
     persist(
         (set, get) => ({
             ...initialState,
 
-            fetchSubjects: async (userId: string) => {
+            fetchSubjects: async (userId: string, semesterId?: string) => {
+                const sid = semesterId ?? get().semesterId
                 if (!userId) {
                     set({ error: 'User ID is required', loading: false })
                     return
                 }
                 set({ loading: true, error: null })
                 try {
-                    const { data: subjects, error } = await supabase
+                    let subjectsQuery = supabase
                         .from('subjects')
                         .select('*')
                         .eq('user_id', userId)
+                    if (sid) subjectsQuery = subjectsQuery.eq('semester_id', sid)
+                    const { data: subjects, error } = await subjectsQuery
                         .order('created_at', { ascending: false })
 
                     if (error) throw error
 
                     // Fetch attendance logs for all subjects
-                    const { data: logs, error: logsError } = await supabase
+                    let logsQuery = supabase
                         .from('attendance_logs')
                         .select('*')
                         .eq('user_id', userId)
+                    if (sid) logsQuery = logsQuery.eq('semester_id', sid)
+                    const { data: logs, error: logsError } = await logsQuery
 
                     if (logsError) throw logsError
 
@@ -139,19 +150,23 @@ export const useAttendanceStore = create<AttendanceState>()(
                     set({
                         subjects: subjectsWithStats,
                         attendanceLogs: logs || [],
-                        loading: false
+                        loading: false,
+                        ...(sid ? { semesterId: sid } : {}),
                     })
                 } catch (error) {
                     set({ error: (error as Error).message, loading: false })
                 }
             },
 
-            fetchAttendanceLogs: async (userId: string) => {
+            fetchAttendanceLogs: async (userId: string, semesterId?: string) => {
+                const sid = semesterId ?? get().semesterId
                 try {
-                    const { data, error } = await supabase
+                    let query = supabase
                         .from('attendance_logs')
                         .select('*')
                         .eq('user_id', userId)
+                    if (sid) query = query.eq('semester_id', sid)
+                    const { data, error } = await query
                         .order('marked_at', { ascending: false })
 
                     if (error) throw error
@@ -180,11 +195,15 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             addSubject: async (subject) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
                         .from('subjects')
-                        .insert(subject)
+                        .insert({ ...subject, ...(get().semesterId ? { semester_id: get().semesterId! } : {}) })
                         .select()
                         .single()
 
@@ -208,6 +227,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             updateSubject: async (id, updates) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { error } = await supabase
@@ -229,6 +252,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             deleteSubject: async (id) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { error } = await supabase
@@ -248,6 +275,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             addTimetableEntry: async (entry) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
@@ -268,6 +299,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             deleteTimetableEntry: async (id) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { error } = await supabase
@@ -286,12 +321,15 @@ export const useAttendanceStore = create<AttendanceState>()(
                 }
             },
 
-            fetchHolidays: async (userId: string) => {
+            fetchHolidays: async (userId: string, semesterId?: string) => {
+                const sid = semesterId ?? get().semesterId
                 try {
-                    const { data, error } = await supabase
+                    let query = supabase
                         .from('holidays')
                         .select('*')
                         .eq('user_id', userId)
+                    if (sid) query = query.eq('semester_id', sid)
+                    const { data, error } = await query
                         .order('date', { ascending: true })
 
                     if (error) throw error
@@ -302,11 +340,15 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             addHoliday: async (holiday) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
                         .from('holidays')
-                        .insert(holiday)
+                        .insert({ ...holiday, ...(get().semesterId ? { semester_id: get().semesterId! } : {}) })
                         .select()
                         .single()
 
@@ -322,6 +364,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             deleteHoliday: async (id) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { error } = await supabase
@@ -340,12 +386,15 @@ export const useAttendanceStore = create<AttendanceState>()(
                 }
             },
 
-            fetchEvents: async (userId: string) => {
+            fetchEvents: async (userId: string, semesterId?: string) => {
+                const sid = semesterId ?? get().semesterId
                 try {
-                    const { data, error } = await supabase
+                    let query = supabase
                         .from('events')
                         .select('*')
                         .eq('user_id', userId)
+                    if (sid) query = query.eq('semester_id', sid)
+                    const { data, error } = await query
                         .order('start_date', { ascending: true })
 
                     if (error) throw error
@@ -356,11 +405,15 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             addEvent: async (event) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { data, error } = await supabase
                         .from('events')
-                        .insert(event)
+                        .insert({ ...event, ...(get().semesterId ? { semester_id: get().semesterId! } : {}) })
                         .select()
                         .single()
 
@@ -376,6 +429,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             deleteEvent: async (id) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return
+                }
                 set({ loading: true, error: null })
                 try {
                     const { error } = await supabase
@@ -408,6 +465,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             markAttendance: async (subjectId, userId, status, date, sessionNumber = 1) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return false
+                }
                 const markedAt = date || getLocalDateString()
 
                 try {
@@ -446,6 +507,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                                 status,
                                 marked_at: markedAt,
                                 session_number: sessionNumber,
+                                ...(get().semesterId ? { semester_id: get().semesterId! } : {}),
                             })
                             .select()
                             .single()
@@ -490,6 +552,10 @@ export const useAttendanceStore = create<AttendanceState>()(
             },
 
             deleteAttendanceLog: async (logId) => {
+                if (get().readOnly) {
+                    set(readOnlyError)
+                    return false
+                }
                 // set({ loading: true, error: null }) // Optional: skip loading state for cleaner UI
                 try {
                     // Get the log before deleting to know which subject to update (if needed)
@@ -551,6 +617,7 @@ export const useAttendanceStore = create<AttendanceState>()(
                 events: state.events,
                 semesterSettings: state.semesterSettings,
                 autoLocationAttendance: state.autoLocationAttendance,
+                semesterId: state.semesterId,
             }),
         }
     )

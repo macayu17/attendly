@@ -9,6 +9,7 @@ interface AttendanceInsert {
   status: AttendanceStatus
   marked_at: string
   session_number: number
+  semester_id?: string
 }
 
 const db = vi.hoisted(() => ({
@@ -93,6 +94,7 @@ describe('attendanceStore markAttendance date defaults', () => {
       ],
       attendanceLogs: [],
     })
+    useAttendanceStore.setState({ semesterId: 'sem-1', readOnly: false })
   })
 
   afterEach(() => {
@@ -115,6 +117,19 @@ describe('attendanceStore markAttendance date defaults', () => {
       status: 'present',
       marked_at: '2026-05-28',
       session_number: 1,
+      semester_id: 'sem-1',
     })
+  })
+
+  it('rejects marking when the loaded semester is read-only', async () => {
+    useAttendanceStore.setState({ readOnly: true })
+
+    const result = await useAttendanceStore
+      .getState()
+      .markAttendance('subject-1', 'user-1', 'present')
+
+    expect(result).toBe(false)
+    expect(db.insertedRows).toHaveLength(0)
+    expect(useAttendanceStore.getState().error).toMatch(/read-only/i)
   })
 })
