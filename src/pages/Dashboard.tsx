@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, BookOpen, Home, TrendingUp, Calendar, Zap, History, Settings, Briefcase } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useAttendanceStore } from '@/stores/attendanceStore'
+import { useSemesterStore } from '@/stores/semesterStore'
 import { startOfWeek, addDays, subDays, format } from 'date-fns'
 import { SubjectCard } from '@/components/SubjectCard'
 import { AddSubjectModal } from '@/components/AddSubjectModal'
@@ -19,21 +20,29 @@ import { EventsModal } from '@/components/EventsModal'
 import { PlacementPage } from '@/pages/PlacementPage'
 import { PartyPopper } from 'lucide-react'
 import { getCurrentPosition, getDistanceMeters, getMidpointClassCandidate } from '@/lib/locationAttendance'
+import { getLocalDateString } from '@/lib/date'
+import { notificationActions } from '@/stores/notificationStore'
 
 export function Dashboard() {
     const { user } = useAuthStore()
     const {
         subjects,
-        fetchSubjects,
         timetable,
         attendanceLogs,
         events,
-        fetchEvents,
         holidays,
-        fetchHolidays,
         autoLocationAttendance,
         markAttendance,
     } = useAttendanceStore()
+    const {
+        semesters,
+        activeSemesterId,
+        viewingSemesterId,
+        initialize: initializeSemesters,
+        viewSemester,
+    } = useSemesterStore()
+    const isViewingArchive = viewingSemesterId !== null && viewingSemesterId !== activeSemesterId
+    const viewingSemester = semesters.find(s => s.id === viewingSemesterId)
     const [showAddModal, setShowAddModal] = useState(false)
     const [showAddClassModal, setShowAddClassModal] = useState(false)
     const [showSettings, setShowSettings] = useState(false)
@@ -42,14 +51,13 @@ export function Dashboard() {
     const [showEvents, setShowEvents] = useState(false)
     const [activeView, setActiveView] = useState<'dashboard' | 'placement'>('dashboard')
     const autoMarkingInFlight = useRef(false)
+    const lastAutoNoticeKey = useRef<string | null>(null)
 
     useEffect(() => {
         if (user) {
-            fetchSubjects(user.id)
-            fetchEvents(user.id)
-            fetchHolidays(user.id)
+            void initializeSemesters(user.id)
         }
-    }, [user, fetchSubjects, fetchEvents, fetchHolidays])
+    }, [user, initializeSemesters])
 
     // Calc Stats
     const totalPresent = subjects.reduce((sum, s) => sum + s.present, 0)
@@ -63,13 +71,14 @@ export function Dashboard() {
     const [currentTime, setCurrentTime] = useState(new Date())
 
     useEffect(() => {
-        const timer = setInterval(() => setCurrentTime(new Date()), 1000)
+        const timer = setInterval(() => setCurrentTime(new Date()), 30_000)
         return () => clearInterval(timer)
     }, [])
 
     useEffect(() => {
         if (!user || !autoLocationAttendance.enabled) return
         if (autoLocationAttendance.campusLat == null || autoLocationAttendance.campusLng == null) return
+        if (isViewingArchive) return
 
         let cancelled = false
 
@@ -84,6 +93,15 @@ export function Dashboard() {
             })
 
             if (!candidate) return
+            const dateStr = getLocalDateString()
+            const isHoliday = holidays.some(h => h.date === dateStr)
+            const blockingEvent = events.find(e =>
+                dateStr >= e.start_date &&
+                dateStr <= e.end_date &&
+                !e.counts_attendance
+            )
+
+            if (isHoliday || blockingEvent) return
 
             autoMarkingInFlight.current = true
             try {
@@ -96,16 +114,40 @@ export function Dashboard() {
                 )
 
                 if (distance <= autoLocationAttendance.radiusMeters) {
-                    await markAttendance(
+                    const ok = await markAttendance(
                         candidate.entry.subject_id,
                         user.id,
                         'present',
-                        format(new Date(), 'yyyy-MM-dd'),
+                        dateStr,
                         candidate.sessionNumber,
                     )
+
+                    if (ok) {
+                        const subject = subjects.find(s => s.id === candidate.entry.subject_id)
+                        const noticeKey = `${dateStr}:${candidate.entry.id}:${candidate.sessionNumber}:present`
+                        if (subject && lastAutoNoticeKey.current !== noticeKey) {
+                            lastAutoNoticeKey.current = noticeKey
+                            void notificationActions.sendEndSessionNotice({
+                                subjectName: subject.name,
+                                status: 'present',
+                                sessionNumber: candidate.sessionNumber,
+                                percentage: subject.percentage,
+                                url: '#schedule',
+                            })
+                        }
+                    }
                 }
             } catch {
-                // Silent fail: user may deny location or GPS may be unavailable.
+                const noticeKey = `${dateStr}:${candidate.entry.id}:location-error`
+                if (lastAutoNoticeKey.current !== noticeKey) {
+                    lastAutoNoticeKey.current = noticeKey
+                    void notificationActions.sendEndSessionNotice({
+                        subjectName: 'Auto attendance',
+                        status: 'cancelled',
+                        sessionNumber: candidate.sessionNumber,
+                        url: '#settings',
+                    }, { browser: false })
+                }
             } finally {
                 autoMarkingInFlight.current = false
             }
@@ -125,8 +167,12 @@ export function Dashboard() {
         user,
         timetable,
         attendanceLogs,
+        subjects,
+        holidays,
+        events,
         autoLocationAttendance,
         markAttendance,
+        isViewingArchive,
     ])
 
     const today = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -221,16 +267,18 @@ export function Dashboard() {
             label: 'Home',
             onClick: () => { setActiveView('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
         },
-        {
-            icon: <BookOpen className="w-5 h-5 text-white" />,
-            label: 'Add Class',
-            onClick: () => setShowAddClassModal(true)
-        },
-        {
-            icon: <Plus className="w-5 h-5 text-white" />,
-            label: 'Add Subject',
-            onClick: () => setShowAddModal(true)
-        },
+        ...(!isViewingArchive ? [
+            {
+                icon: <BookOpen className="w-5 h-5 text-white" />,
+                label: 'Add Class',
+                onClick: () => setShowAddClassModal(true)
+            },
+            {
+                icon: <Plus className="w-5 h-5 text-white" />,
+                label: 'Add Subject',
+                onClick: () => setShowAddModal(true)
+            },
+        ] : []),
         {
             icon: <Briefcase className={`w-5 h-5 ${activeView === 'placement' ? 'text-amber-400' : 'text-white'}`} />,
             label: 'Placements',
@@ -256,7 +304,7 @@ export function Dashboard() {
             label: 'Settings',
             onClick: () => setShowSettings(true)
         },
-    ], [activeView])
+    ], [activeView, isViewingArchive])
 
     const navItems = useMemo(() => [
         { label: 'Overview', href: '#overview', onClick: () => { setActiveView('dashboard'); window.scrollTo({ top: 0, behavior: 'smooth' }) } },
@@ -309,6 +357,23 @@ export function Dashboard() {
                     </div>
                 </div>
             </div>
+
+            {isViewingArchive && viewingSemester && (
+                <div className="container relative z-10 mb-4">
+                    <div className="card p-3 md:p-4 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm text-white/70">
+                            Viewing <span className="text-white font-medium">{viewingSemester.name}</span>
+                            <span className="text-amber-400"> (archived)</span> — read-only
+                        </p>
+                        <button
+                            onClick={() => activeSemesterId && void viewSemester(activeSemesterId)}
+                            className="text-xs px-3 py-1.5 rounded-full bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 transition-colors font-medium"
+                        >
+                            Back to current semester
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {activeView === 'placement' ? (
                 <PlacementPage />
@@ -445,13 +510,15 @@ export function Dashboard() {
                                 <p className="text-muted text-base mb-8 max-w-md mx-auto">
                                     Add your first subject to start tracking attendance and calculating safe bunks.
                                 </p>
-                                <button
-                                    onClick={() => setShowAddModal(true)}
-                                    className="inline-flex items-center gap-2 bg-white text-black font-semibold px-6 py-3 rounded-full hover:bg-white/90 transition-colors"
-                                >
-                                    <Plus className="w-5 h-5" />
-                                    Add First Subject
-                                </button>
+                                {!isViewingArchive && (
+                                    <button
+                                        onClick={() => setShowAddModal(true)}
+                                        className="inline-flex items-center gap-2 bg-white text-black font-semibold px-6 py-3 rounded-full hover:bg-white/90 transition-colors"
+                                    >
+                                        <Plus className="w-5 h-5" />
+                                        Add First Subject
+                                    </button>
+                                )}
                             </motion.div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
