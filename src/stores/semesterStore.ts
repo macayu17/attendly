@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { useShallow } from 'zustand/react/shallow'
 import { supabase } from '@/lib/supabase'
 import { getLocalDateString } from '@/lib/date'
 import type { Semester } from '@/lib/database.types'
@@ -53,6 +54,11 @@ const loadSemesterData = async (userId: string, semesterId: string, readOnly: bo
         useAttendanceStore.getState().fetchEvents(userId, semesterId),
         usePlacementStore.getState().fetchSessions(userId, semesterId),
     ])
+}
+
+const toRange = (s: SemesterState) => {
+    const sem = s.semesters.find(x => x.id === s.viewingSemesterId)
+    return { startDate: sem?.start_date ?? null, endDate: sem?.end_date ?? null }
 }
 
 export const useSemesterStore = create<SemesterState>()(
@@ -276,3 +282,13 @@ export const useSemesterStore = create<SemesterState>()(
         }
     )
 )
+
+/**
+ * Date window of the semester currently being viewed. Single source of truth
+ * for "does this date belong to this semester" — the schedule, the history
+ * view and auto-attendance all gate on it, so classes stop appearing (and
+ * stop being auto-marked) once the semester's end date has passed.
+ */
+export const useViewingSemesterRange = () => useSemesterStore(useShallow(toRange))
+
+export const getViewingSemesterRange = () => toRange(useSemesterStore.getState())

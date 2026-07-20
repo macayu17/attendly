@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AttendanceLog, TimetableEntry } from '@/lib/database.types'
 import {
   getDistanceMeters,
+  getCurrentPosition,
   getMidpointClassCandidate,
   parseGoogleMapsLink,
 } from '@/lib/locationAttendance'
@@ -76,5 +77,43 @@ describe('getDistanceMeters', () => {
     expect(eastward).toBeGreaterThan(111_000)
     expect(eastward).toBeLessThan(112_000)
     expect(westward).toBeCloseTo(eastward, 6)
+  })
+})
+
+describe('getCurrentPosition', () => {
+  const withStubbedGeolocation = async (
+    args?: Parameters<typeof getCurrentPosition>[0],
+  ) => {
+    let captured: PositionOptions | undefined
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: (
+          onSuccess: PositionCallback,
+          _onError: PositionErrorCallback,
+          options: PositionOptions,
+        ) => {
+          captured = options
+          onSuccess({ coords: { latitude: 1, longitude: 2 } } as GeolocationPosition)
+        },
+      },
+    })
+    const position = await getCurrentPosition(args)
+    vi.unstubAllGlobals()
+    return { captured, position }
+  }
+
+  it('defaults to a cheap cached fix so the attendance poll does not wake the GPS every tick', async () => {
+    const { captured, position } = await withStubbedGeolocation()
+
+    expect(position).toEqual({ lat: 1, lng: 2 })
+    expect(captured?.enableHighAccuracy).toBe(false)
+    expect(captured?.maximumAge).toBeGreaterThanOrEqual(60_000)
+  })
+
+  it('honours an explicit request for a precise, uncached fix', async () => {
+    const { captured } = await withStubbedGeolocation({ highAccuracy: true, maxAgeMs: 0 })
+
+    expect(captured?.enableHighAccuracy).toBe(true)
+    expect(captured?.maximumAge).toBe(0)
   })
 })

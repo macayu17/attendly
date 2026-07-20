@@ -18,6 +18,11 @@ CREATE TABLE IF NOT EXISTS placement_sessions (
 -- RLS Policies
 ALTER TABLE placement_sessions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can view their own placement sessions" ON placement_sessions;
+DROP POLICY IF EXISTS "Users can create their own placement sessions" ON placement_sessions;
+DROP POLICY IF EXISTS "Users can update their own placement sessions" ON placement_sessions;
+DROP POLICY IF EXISTS "Users can delete their own placement sessions" ON placement_sessions;
+
 CREATE POLICY "Users can view their own placement sessions"
   ON placement_sessions FOR SELECT
   USING ((select auth.uid()) = user_id);

@@ -8,7 +8,7 @@ import { useNotificationStore } from '@/stores/notificationStore'
 import { useSemesterStore } from '@/stores/semesterStore'
 import { EventsModal } from './EventsModal'
 import { generateAttendanceReportPdf, generateFinalSemesterReportPdf } from '@/lib/attendanceReport'
-import { parseGoogleMapsLink } from '@/lib/locationAttendance'
+import { getCurrentPosition, parseGoogleMapsLink } from '@/lib/locationAttendance'
 
 interface SettingsModalProps {
     isOpen: boolean
@@ -145,10 +145,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         URL.revokeObjectURL(url)
     }
 
-    const handleGenerateReport = () => {
+    const handleGenerateReport = async () => {
         setLoadingAction('report')
         try {
-            generateAttendanceReportPdf({
+            await generateAttendanceReportPdf({
                 userName: user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Student',
                 userEmail: user?.email,
                 subjects,
@@ -163,10 +163,10 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
         }
     }
 
-    const handleEndSemester = () => {
+    const handleEndSemester = async () => {
         setLoadingAction('final-report')
         try {
-            generateFinalSemesterReportPdf({
+            await generateFinalSemesterReportPdf({
                 userName: user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Student',
                 userEmail: user?.email,
                 subjects,
@@ -191,19 +191,12 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
     const handleSetCampusLocation = async () => {
         setLoadingAction('location')
         try {
-            if (!navigator.geolocation) {
-                throw new Error('Geolocation is not supported')
-            }
-            const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-                navigator.geolocation.getCurrentPosition(resolve, reject, {
-                    enableHighAccuracy: true,
-                    timeout: 10000,
-                    maximumAge: 60000,
-                })
-            })
+            // Pinning the campus centre is a one-off, so pay for a precise,
+            // uncached fix here — unlike the recurring proximity poll.
+            const pos = await getCurrentPosition({ highAccuracy: true, maxAgeMs: 0 })
 
-            const lat = Number(pos.coords.latitude.toFixed(7))
-            const lng = Number(pos.coords.longitude.toFixed(7))
+            const lat = Number(pos.lat.toFixed(7))
+            const lng = Number(pos.lng.toFixed(7))
             setAutoLocationAttendance({
                 campusLat: lat,
                 campusLng: lng,
@@ -798,7 +791,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </div>
 
                 <button
-                    onClick={handleGenerateReport}
+                    onClick={() => void handleGenerateReport()}
                     disabled={loadingAction === 'report'}
                     className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/20 text-indigo-300 font-medium transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -807,7 +800,7 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
                 </button>
 
                 <button
-                    onClick={handleEndSemester}
+                    onClick={() => void handleEndSemester()}
                     disabled={loadingAction === 'final-report'}
                     className="w-full p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-300 font-medium transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >

@@ -29,10 +29,6 @@ interface AttendanceState {
     events: Event[]
     semesterId: string | null
     readOnly: boolean
-    semesterSettings: {
-        startDate: string | null
-        endDate: string | null
-    }
     autoLocationAttendance: AutoLocationAttendanceSettings
 
     // UI State
@@ -60,7 +56,6 @@ interface AttendanceState {
     addEvent: (event: Omit<Event, 'id' | 'created_at' | 'semester_id'>) => Promise<void>
     deleteEvent: (id: string) => Promise<void>
 
-    setSemesterSettings: (settings: { startDate: string | null, endDate: string | null }) => void
     setAutoLocationAttendance: (settings: Partial<AutoLocationAttendanceSettings>) => void
 
     markAttendance: (subjectId: string, userId: string, status: 'present' | 'absent' | 'cancelled', date?: string, sessionNumber?: number) => Promise<boolean>
@@ -80,10 +75,6 @@ const initialState = {
     readOnly: false,
     loading: false,
     error: null,
-    semesterSettings: {
-        startDate: null,
-        endDate: null
-    },
     autoLocationAttendance: {
         enabled: false,
         campusLat: null,
@@ -458,10 +449,6 @@ export const useAttendanceStore = create<AttendanceState>()(
                 }
             },
 
-            setSemesterSettings: (settings) => {
-                set({ semesterSettings: settings })
-            },
-
             setAutoLocationAttendance: (settings) => {
                 set((state) => ({
                     autoLocationAttendance: {
@@ -623,7 +610,6 @@ export const useAttendanceStore = create<AttendanceState>()(
                 timetable: state.timetable,
                 holidays: state.holidays,
                 events: state.events,
-                semesterSettings: state.semesterSettings,
                 autoLocationAttendance: state.autoLocationAttendance,
                 semesterId: state.semesterId,
                 readOnly: state.readOnly,

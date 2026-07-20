@@ -1,5 +1,4 @@
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
+import type jsPDFType from 'jspdf'
 import { format } from 'date-fns'
 import type {
   AttendanceLog,
@@ -164,10 +163,10 @@ const formatBunkRecovery = (buffer: number) => {
   return `${buffer} safe bunks`
 }
 
-const getLastAutoTableY = (doc: jsPDF) =>
-  (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
+const getLastAutoTableY = (doc: jsPDFType) =>
+  (doc as jsPDFType & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
 
-const getNextTableY = (doc: jsPDF, fallback: number) => {
+const getNextTableY = (doc: jsPDFType, fallback: number) => {
   const y = getLastAutoTableY(doc) ? getLastAutoTableY(doc)! + 24 : fallback
   if (y > 720) {
     doc.addPage()
@@ -264,13 +263,24 @@ export const buildFinalSemesterReportSummary = ({
   }
 }
 
-export const generateAttendanceReportPdf = ({
+// ponytail: jspdf + autotable are ~380 kB and only needed when a report is
+// actually generated, so they load on demand instead of in the main bundle.
+const loadPdf = async () => {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ])
+  return { jsPDF, autoTable }
+}
+
+export const generateAttendanceReportPdf = async ({
   userName,
   userEmail,
   subjects,
   attendanceLogs,
   generatedAt = new Date(),
 }: AttendanceReportPayload) => {
+  const { jsPDF, autoTable } = await loadPdf()
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
 
   const totalPresent = subjects.reduce((sum, s) => sum + s.present, 0)
@@ -369,8 +379,8 @@ export const generateAttendanceReportPdf = ({
   const sortedLogs = [...attendanceLogs].sort((a, b) => b.marked_at.localeCompare(a.marked_at)).slice(0, 30)
 
   autoTable(doc, {
-    startY: (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
-      ? ((doc as jsPDF & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24)
+    startY: (doc as jsPDFType & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY
+      ? ((doc as jsPDFType & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 24)
       : 520,
     theme: 'striped',
     head: [['Recent Attendance Logs (last 30)', '', '', '']],
@@ -395,7 +405,7 @@ export const generateAttendanceReportPdf = ({
   doc.save(`attendance-report-${fileDate}.pdf`)
 }
 
-export const generateFinalSemesterReportPdf = ({
+export const generateFinalSemesterReportPdf = async ({
   userName,
   userEmail,
   subjects,
@@ -406,6 +416,7 @@ export const generateFinalSemesterReportPdf = ({
   placementSessions,
   generatedAt = new Date(),
 }: FinalSemesterReportPayload) => {
+  const { jsPDF, autoTable } = await loadPdf()
   const summary = buildFinalSemesterReportSummary({
     subjects,
     attendanceLogs,

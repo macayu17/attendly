@@ -3,6 +3,8 @@
 -- =========================================
 -- SUBJECTS Policies
 -- =========================================
+ALTER TABLE subjects ENABLE ROW LEVEL SECURITY;
+
 DROP POLICY IF EXISTS "Users can view their own subjects" ON subjects;
 DROP POLICY IF EXISTS "Users can create their own subjects" ON subjects;
 DROP POLICY IF EXISTS "Users can update their own subjects" ON subjects;
@@ -27,6 +29,8 @@ CREATE POLICY "Users can delete their own subjects"
 -- =========================================
 -- TIMETABLE Policies
 -- =========================================
+ALTER TABLE timetable ENABLE ROW LEVEL SECURITY;
+
 DROP POLICY IF EXISTS "Users can view timetable for their subjects" ON timetable;
 DROP POLICY IF EXISTS "Users can create timetable for their subjects" ON timetable;
 DROP POLICY IF EXISTS "Users can update timetable for their subjects" ON timetable;
@@ -59,6 +63,8 @@ CREATE POLICY "Users can delete timetable for their subjects"
 -- =========================================
 -- ATTENDANCE LOGS Policies
 -- =========================================
+ALTER TABLE attendance_logs ENABLE ROW LEVEL SECURITY;
+
 DROP POLICY IF EXISTS "Users can view their own attendance logs" ON attendance_logs;
 DROP POLICY IF EXISTS "Users can create their own attendance logs" ON attendance_logs;
 DROP POLICY IF EXISTS "Users can update their own attendance logs" ON attendance_logs;

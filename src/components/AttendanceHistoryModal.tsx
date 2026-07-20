@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, ChevronLeft, ChevronRight, Check, XIcon, Slash, Plus, Clock, Calendar } from 'lucide-react'
 import { useAttendanceStore } from '@/stores/attendanceStore'
+import { useViewingSemesterRange } from '@/stores/semesterStore'
+import { isWithinSemester } from '@/lib/date'
 import { useAuthStore } from '@/stores/authStore'
 import { format, addDays, subDays, getDay } from 'date-fns'
 import { useMarkFeedback } from '@/hooks/useMarkFeedback'
@@ -14,7 +16,8 @@ interface AttendanceHistoryModalProps {
 export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryModalProps) {
     const [selectedDate, setSelectedDate] = useState(new Date())
     const [showAllSubjects, setShowAllSubjects] = useState(false)
-    const { subjects, attendanceLogs, timetable, holidays, events, semesterSettings, markAttendance, deleteAttendanceLog, loading } = useAttendanceStore()
+    const { subjects, attendanceLogs, timetable, holidays, events, markAttendance, deleteAttendanceLog, loading, readOnly } = useAttendanceStore()
+    const semesterRange = useViewingSemesterRange()
     const { user } = useAuthStore()
     const { message, flash } = useMarkFeedback()
 
@@ -25,9 +28,8 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
 
     // Get subjects scheduled for this day from timetable
     const scheduledSubjectIds = useMemo(() => {
-        // Check if date is within semester settings
-        if (semesterSettings.startDate && dateString < semesterSettings.startDate) return []
-        if (semesterSettings.endDate && dateString > semesterSettings.endDate) return []
+        // Nothing is scheduled outside the semester's own date window
+        if (!isWithinSemester(dateString, semesterRange)) return []
 
         // Check for holidays
         if (holidays.some(h => h.date === dateString)) return []
@@ -45,7 +47,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                 .filter(t => t.day_of_week === dayOfWeek)
                 .map(t => t.subject_id)
         )]
-    }, [timetable, dayOfWeek, dateString, semesterSettings, holidays, events])
+    }, [timetable, dayOfWeek, dateString, semesterRange, holidays, events])
 
     // Get subjects to show (scheduled OR with existing attendance)
     const subjectsToShow = useMemo(() => {
@@ -70,11 +72,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
             // If outside semester, no scheduled times (unless explicitly logged? No, logs are separate)
             let scheduledTimes: string[] = []
 
-            const isWithinSemester =
-                (!semesterSettings.startDate || dateString >= semesterSettings.startDate) &&
-                (!semesterSettings.endDate || dateString <= semesterSettings.endDate)
-
-            if (isWithinSemester) {
+            if (isWithinSemester(dateString, semesterRange)) {
                 scheduledTimes = timetable
                     .filter(t => t.subject_id === subject.id && t.day_of_week === dayOfWeek)
                     .sort((a, b) => a.start_time.localeCompare(b.start_time))
@@ -113,7 +111,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                 isScheduled: scheduledSubjectIds.includes(subject.id)
             }
         })
-    }, [subjectsToShow, attendanceLogs, dateString, timetable, dayOfWeek, scheduledSubjectIds, user, semesterSettings])
+    }, [subjectsToShow, attendanceLogs, dateString, timetable, dayOfWeek, scheduledSubjectIds, user, semesterRange])
 
     const handleStatusChange = async (subjectId: string, sessionNumber: number, newStatus: 'present' | 'absent' | 'cancelled' | null, existingLogId?: string) => {
         if (!user) return
@@ -326,7 +324,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                                                 </div>
                                                 <button
                                                     onClick={() => handleAddSession(subject.id)}
-                                                    disabled={loading}
+                                                    disabled={loading || readOnly}
                                                     className="flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-white/60 hover:text-white transition-colors"
                                                     title="Add session"
                                                 >
@@ -345,7 +343,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                                                                 onClick={() => handleAddSession(subject.id).then(() =>
                                                                     handleStatusChange(subject.id, 1, status)
                                                                 )}
-                                                                disabled={loading}
+                                                                disabled={loading || readOnly}
                                                                 className={`w-6 h-6 md:w-7 md:h-7 rounded flex items-center justify-center transition-all bg-white/5 text-white/40 hover:bg-${status === 'present' ? 'green' : status === 'absent' ? 'red' : 'yellow'}-500/20 hover:text-${status === 'present' ? 'green' : status === 'absent' ? 'red' : 'yellow'}-400`}
                                                             >
                                                                 {status === 'present' && <Check className="w-3 h-3" />}
@@ -380,7 +378,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                                                                         session.status === 'present' ? null : 'present',
                                                                         session.id.startsWith('virtual') ? undefined : session.id
                                                                     )}
-                                                                    disabled={loading}
+                                                                    disabled={loading || readOnly}
                                                                     className={`w-6 h-6 md:w-7 md:h-7 rounded flex items-center justify-center transition-all ${session.status === 'present'
                                                                         ? 'bg-green-500 text-white'
                                                                         : 'bg-white/5 text-white/40 hover:bg-green-500/20 hover:text-green-400'
@@ -395,7 +393,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                                                                         session.status === 'absent' ? null : 'absent',
                                                                         session.id.startsWith('virtual') ? undefined : session.id
                                                                     )}
-                                                                    disabled={loading}
+                                                                    disabled={loading || readOnly}
                                                                     className={`w-6 h-6 md:w-7 md:h-7 rounded flex items-center justify-center transition-all ${session.status === 'absent'
                                                                         ? 'bg-red-500 text-white'
                                                                         : 'bg-white/5 text-white/40 hover:bg-red-500/20 hover:text-red-400'
@@ -410,7 +408,7 @@ export function AttendanceHistoryModal({ isOpen, onClose }: AttendanceHistoryMod
                                                                         session.status === 'cancelled' ? null : 'cancelled',
                                                                         session.id.startsWith('virtual') ? undefined : session.id
                                                                     )}
-                                                                    disabled={loading}
+                                                                    disabled={loading || readOnly}
                                                                     className={`w-6 h-6 md:w-7 md:h-7 rounded flex items-center justify-center transition-all ${session.status === 'cancelled'
                                                                         ? 'bg-yellow-500 text-white'
                                                                         : 'bg-white/5 text-white/40 hover:bg-yellow-500/20 hover:text-yellow-400'

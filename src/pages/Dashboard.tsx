@@ -1,38 +1,52 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, BookOpen, Home, TrendingUp, Calendar, Zap, History, Settings, Briefcase } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { useAttendanceStore } from '@/stores/attendanceStore'
-import { useSemesterStore } from '@/stores/semesterStore'
+import { useSemesterStore, getViewingSemesterRange } from '@/stores/semesterStore'
 import { startOfWeek, addDays, subDays, format } from 'date-fns'
 import { SubjectCard } from '@/components/SubjectCard'
-import { AddSubjectModal } from '@/components/AddSubjectModal'
-import { SettingsModal } from '@/components/SettingsModal'
-import { AttendanceHistoryModal } from '@/components/AttendanceHistoryModal'
 import { calculateBunkBuffer } from '@/hooks/useAttendance'
 import Dock from '@/components/Dock'
 import PillNav from '@/components/PillNav'
 import { TimetableSection } from '@/components/TimetableSection'
-import PixelBlast from '@/components/PixelBlast'
-import { AddClassModal } from '@/components/AddClassModal'
-import { HolidaysModal } from '@/components/HolidaysModal'
-import { EventsModal } from '@/components/EventsModal'
-import { PlacementPage } from '@/pages/PlacementPage'
 import { PartyPopper } from 'lucide-react'
 import { getCurrentPosition, getDistanceMeters, getMidpointClassCandidate } from '@/lib/locationAttendance'
-import { getLocalDateString } from '@/lib/date'
+import { getLocalDateString, isWithinSemester } from '@/lib/date'
 import { notificationActions } from '@/stores/notificationStore'
+
+// ponytail: nothing below is needed to paint the dashboard — the WebGL
+// backdrop pulls in three.js/postprocessing, and the rest only mount on click.
+const PixelBlast = lazy(() => import('@/components/PixelBlast'))
+const AddSubjectModal = lazy(() => import('@/components/AddSubjectModal').then(m => ({ default: m.AddSubjectModal })))
+const AddClassModal = lazy(() => import('@/components/AddClassModal').then(m => ({ default: m.AddClassModal })))
+const SettingsModal = lazy(() => import('@/components/SettingsModal').then(m => ({ default: m.SettingsModal })))
+const AttendanceHistoryModal = lazy(() => import('@/components/AttendanceHistoryModal').then(m => ({ default: m.AttendanceHistoryModal })))
+const HolidaysModal = lazy(() => import('@/components/HolidaysModal').then(m => ({ default: m.HolidaysModal })))
+const EventsModal = lazy(() => import('@/components/EventsModal').then(m => ({ default: m.EventsModal })))
+const PlacementPage = lazy(() => import('@/pages/PlacementPage').then(m => ({ default: m.PlacementPage })))
+
+/**
+ * Renders children only once `open` first becomes true, then keeps them
+ * mounted so the modal's own exit animation still plays on close.
+ * Keeps each lazy chunk off the wire until the feature is actually used.
+ */
+function LazyMount({ open, children }: { open: boolean; children: React.ReactNode }) {
+    const [everOpened, setEverOpened] = useState(open)
+    // Render-phase state adjustment (the "derive state from props" escape
+    // hatch): latches on first open, never resets, so nothing cascades.
+    if (open && !everOpened) setEverOpened(true)
+    return open || everOpened ? <>{children}</> : null
+}
 
 export function Dashboard() {
     const { user } = useAuthStore()
     const {
         subjects,
         timetable,
-        attendanceLogs,
         events,
         holidays,
         autoLocationAttendance,
-        markAttendance,
     } = useAttendanceStore()
     const {
         semesters,
@@ -41,6 +55,13 @@ export function Dashboard() {
         initialize: initializeSemesters,
         viewSemester,
     } = useSemesterStore()
+    const {
+        enabled,
+        campusLat,
+        campusLng,
+        radiusMeters,
+        midpointWindowMinutes,
+    } = autoLocationAttendance
     const isViewingArchive = viewingSemesterId !== null && viewingSemesterId !== activeSemesterId
     const viewingSemester = semesters.find(s => s.id === viewingSemesterId)
     const userId = user?.id
@@ -53,6 +74,17 @@ export function Dashboard() {
     const [activeView, setActiveView] = useState<'dashboard' | 'placement'>('dashboard')
     const autoMarkingInFlight = useRef(false)
     const lastAutoNoticeKey = useRef<string | null>(null)
+    const [wantsBackdrop, setWantsBackdrop] = useState(false)
+
+    // Desktop + motion-friendly users only: the backdrop is decoration that
+    // costs a permanent WebGL render loop.
+    useEffect(() => {
+        const query = window.matchMedia('(min-width: 768px) and (prefers-reduced-motion: no-preference)')
+        const sync = () => setWantsBackdrop(query.matches)
+        sync()
+        query.addEventListener('change', sync)
+        return () => query.removeEventListener('change', sync)
+    }, [])
 
     useEffect(() => {
         if (userId) {
@@ -76,9 +108,15 @@ export function Dashboard() {
         return () => clearInterval(timer)
     }, [])
 
+    // Auto-attendance polling.
+    //
+    // Deps are deliberately limited to the settings that decide *whether* to
+    // poll. The class/log/holiday data is read from the store at tick time via
+    // getState(): as effect deps they re-created the interval on every data
+    // change — including the change caused by marking attendance — which fired
+    // an immediate extra tick and a fresh GPS fix each time.
     useEffect(() => {
-        if (!user || !autoLocationAttendance.enabled) return
-        if (autoLocationAttendance.campusLat == null || autoLocationAttendance.campusLng == null) return
+        if (!userId || !enabled || campusLat == null || campusLng == null) return
         if (isViewingArchive) return
 
         let cancelled = false
@@ -86,15 +124,19 @@ export function Dashboard() {
         const tryAutoMark = async () => {
             if (cancelled || autoMarkingInFlight.current) return
 
+            const { timetable, attendanceLogs, subjects, holidays, events, markAttendance } =
+                useAttendanceStore.getState()
+
             const candidate = getMidpointClassCandidate({
                 now: new Date(),
                 timetable,
                 attendanceLogs,
-                windowMinutes: autoLocationAttendance.midpointWindowMinutes,
+                windowMinutes: midpointWindowMinutes,
             })
 
             if (!candidate) return
             const dateStr = getLocalDateString()
+            if (!isWithinSemester(dateStr, getViewingSemesterRange())) return
             const isHoliday = holidays.some(h => h.date === dateStr)
             const blockingEvent = events.find(e =>
                 dateStr >= e.start_date &&
@@ -110,14 +152,14 @@ export function Dashboard() {
                 const distance = getDistanceMeters(
                     current.lat,
                     current.lng,
-                    autoLocationAttendance.campusLat!,
-                    autoLocationAttendance.campusLng!,
+                    campusLat,
+                    campusLng,
                 )
 
-                if (distance <= autoLocationAttendance.radiusMeters) {
+                if (distance <= radiusMeters) {
                     const ok = await markAttendance(
                         candidate.entry.subject_id,
-                        user.id,
+                        userId,
                         'present',
                         dateStr,
                         candidate.sessionNumber,
@@ -164,17 +206,7 @@ export function Dashboard() {
             cancelled = true
             clearInterval(interval)
         }
-    }, [
-        user,
-        timetable,
-        attendanceLogs,
-        subjects,
-        holidays,
-        events,
-        autoLocationAttendance,
-        markAttendance,
-        isViewingArchive,
-    ])
+    }, [userId, enabled, campusLat, campusLng, radiusMeters, midpointWindowMinutes, isViewingArchive])
 
     const today = currentTime.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
@@ -317,19 +349,25 @@ export function Dashboard() {
 
     return (
         <div className="min-h-screen bg-premium text-foreground pb-40">
-            {/* PixelBlast Background - hidden on mobile for performance */}
-            <div className="hidden md:block fixed inset-0 -z-10 pointer-events-none opacity-30">
-                <PixelBlast
-                    variant="circle"
-                    pixelSize={4}
-                    color="#6366f1"
-                    patternScale={3}
-                    patternDensity={0.4}
-                    enableRipples={false}
-                    edgeFade={0.5}
-                    speed={0.1}
-                />
-            </div>
+            {/* PixelBlast Background - not mounted on mobile or reduced-motion.
+                It used to be `hidden md:block`, which still ran the WebGL loop
+                behind a display:none element. */}
+            {wantsBackdrop && (
+                <div className="fixed inset-0 -z-10 pointer-events-none opacity-30">
+                    <Suspense fallback={null}>
+                        <PixelBlast
+                            variant="circle"
+                            pixelSize={4}
+                            color="#6366f1"
+                            patternScale={3}
+                            patternDensity={0.4}
+                            enableRipples={false}
+                            edgeFade={0.5}
+                            speed={0.1}
+                        />
+                    </Suspense>
+                </div>
+            )}
 
             {/* Navigation Area - Sticky, not overlapping content */}
             <div className="sticky top-0 z-50 pt-4 md:pt-6 pb-2 md:pb-4 relative">
@@ -377,7 +415,9 @@ export function Dashboard() {
             )}
 
             {activeView === 'placement' ? (
-                <PlacementPage />
+                <Suspense fallback={<div className="container py-16 text-center text-muted text-sm">Loading placements…</div>}>
+                    <PlacementPage />
+                </Suspense>
             ) : (
                 <>
                     {/* Timetable Section */}
@@ -540,12 +580,26 @@ export function Dashboard() {
 
             <Dock items={dockItems} />
 
-            <AddSubjectModal isOpen={showAddModal} onClose={() => setShowAddModal(false)} />
-            <AddClassModal isOpen={showAddClassModal} onClose={() => setShowAddClassModal(false)} />
-            <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
-            <AttendanceHistoryModal isOpen={showHistory} onClose={() => setShowHistory(false)} />
-            <HolidaysModal isOpen={showHolidays} onClose={() => setShowHolidays(false)} />
-            <EventsModal isOpen={showEvents} onClose={() => setShowEvents(false)} />
+            <Suspense fallback={null}>
+                <LazyMount open={showAddModal}>
+                    <AddSubjectModal isOpen={showAddModal} onClose={() => setShowAddModal(false)} />
+                </LazyMount>
+                <LazyMount open={showAddClassModal}>
+                    <AddClassModal isOpen={showAddClassModal} onClose={() => setShowAddClassModal(false)} />
+                </LazyMount>
+                <LazyMount open={showSettings}>
+                    <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
+                </LazyMount>
+                <LazyMount open={showHistory}>
+                    <AttendanceHistoryModal isOpen={showHistory} onClose={() => setShowHistory(false)} />
+                </LazyMount>
+                <LazyMount open={showHolidays}>
+                    <HolidaysModal isOpen={showHolidays} onClose={() => setShowHolidays(false)} />
+                </LazyMount>
+                <LazyMount open={showEvents}>
+                    <EventsModal isOpen={showEvents} onClose={() => setShowEvents(false)} />
+                </LazyMount>
+            </Suspense>
         </div>
     )
 }

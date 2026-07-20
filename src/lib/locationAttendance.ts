@@ -104,7 +104,17 @@ export const getMidpointClassCandidate = ({
   return null
 }
 
-export const getCurrentPosition = (): Promise<{ lat: number; lng: number }> => {
+/**
+ * A campus-radius check is a coarse question, so this asks for a coarse fix:
+ * high accuracy powers up the GPS radio and costs seconds plus battery, while
+ * network positioning is accurate to well within a typical campus radius.
+ *
+ * `maximumAge` lets a fix taken since the last poll be reused instead of
+ * triggering a new hardware lookup on every tick.
+ */
+export const getCurrentPosition = (
+  { highAccuracy = false, maxAgeMs = 120_000 } = {},
+): Promise<{ lat: number; lng: number }> => {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('Geolocation not supported'))
@@ -120,9 +130,9 @@ export const getCurrentPosition = (): Promise<{ lat: number; lng: number }> => {
       },
       (err) => reject(err),
       {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60_000,
+        enableHighAccuracy: highAccuracy,
+        timeout: 10_000,
+        maximumAge: maxAgeMs,
       },
     )
   })

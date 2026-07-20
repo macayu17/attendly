@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Trash2, Clock, Calendar, Check, X, Minus, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAttendanceStore } from '@/stores/attendanceStore'
+import { useViewingSemesterRange } from '@/stores/semesterStore'
+import { isWithinSemester } from '@/lib/date'
 import { format, parse, startOfWeek, addDays, isSameDay, parseISO } from 'date-fns'
 import { useAuthStore } from '@/stores/authStore'
 import { calculateBunkBuffer } from '@/hooks/useAttendance'
@@ -38,7 +40,9 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
         events,
         fetchEvents,
         loading,
+        readOnly,
     } = useAttendanceStore()
+    const semesterRange = useViewingSemesterRange()
     const { user } = useAuthStore()
 
     const getDefaultSelectedDay = () => {
@@ -211,7 +215,22 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                         transition={{ duration: 0.2 }}
                         className="space-y-3"
                     >
-                        {holiday ? (
+                        {!isWithinSemester(selectedDateStr, semesterRange) ? (
+                            <div className="flex flex-col items-center justify-center py-12 animate-in fade-in zoom-in-95 duration-500">
+                                <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mb-6 ring-4 ring-white/10">
+                                    <span className="text-3xl">🏁</span>
+                                </div>
+                                <h3 className="text-2xl font-bold text-white mb-2">
+                                    {semesterRange.endDate && selectedDateStr > semesterRange.endDate
+                                        ? 'Semester has ended'
+                                        : 'Semester has not started'}
+                                </h3>
+                                <p className="text-muted mb-6">No classes scheduled on this date.</p>
+                                <div className="px-4 py-2 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-muted">
+                                    {format(selectedDate, 'EEEE, MMMM d, yyyy')}
+                                </div>
+                            </div>
+                        ) : holiday ? (
                             <div className="flex flex-col items-center justify-center py-12 animate-in fade-in zoom-in-95 duration-500">
                                 <div className="w-20 h-20 rounded-full bg-orange-500/10 flex items-center justify-center mb-6 ring-4 ring-orange-500/20">
                                     <span className="text-3xl">🎉</span>
@@ -357,7 +376,7 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                                                     <div className="flex items-center gap-1 shrink-0">
                                                         <button
                                                             onClick={() => handleMarkFromSchedule(entry.id, subject.id, 'present', item.sessionNumber, existingLog?.id, currentStatus, dateStr)}
-                                                            disabled={loading}
+                                                            disabled={loading || readOnly}
                                                             className={`p-1.5 md:p-2 rounded-md transition-colors ${currentStatus === 'present'
                                                                 ? 'bg-green-500 text-white'
                                                                 : 'bg-green-500/10 text-green-400 hover:bg-green-500/20'
@@ -368,7 +387,7 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                                                         </button>
                                                         <button
                                                             onClick={() => handleMarkFromSchedule(entry.id, subject.id, 'absent', item.sessionNumber, existingLog?.id, currentStatus, dateStr)}
-                                                            disabled={loading}
+                                                            disabled={loading || readOnly}
                                                             className={`p-1.5 md:p-2 rounded-md transition-colors ${currentStatus === 'absent'
                                                                 ? 'bg-red-500 text-white'
                                                                 : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
@@ -379,7 +398,7 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                                                         </button>
                                                         <button
                                                             onClick={() => handleMarkFromSchedule(entry.id, subject.id, 'cancelled', item.sessionNumber, existingLog?.id, currentStatus, dateStr)}
-                                                            disabled={loading}
+                                                            disabled={loading || readOnly}
                                                             className={`p-1.5 md:p-2 rounded-md transition-colors ${currentStatus === 'cancelled'
                                                                 ? 'bg-yellow-500 text-white'
                                                                 : 'bg-white/5 text-muted hover:bg-white/10'
@@ -390,6 +409,7 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                                                         </button>
                                                         <button
                                                             onClick={() => handleDelete(entry.id)}
+                                                            disabled={readOnly}
                                                             className="hidden md:inline-flex opacity-0 group-hover:opacity-100 p-2 hover:bg-red-500/10 rounded-lg text-muted hover:text-red-400 transition-all items-center justify-center"
                                                             title="Remove class"
                                                         >
@@ -476,7 +496,8 @@ export function TimetableSection({ weekStart, onNextWeek, onPrevWeek, onJumpToTo
                                                                 await deleteAttendanceLog(log.id)
                                                             }
                                                         }}
-                                                        className="p-2 hover:bg-white/10 rounded-lg text-muted hover:text-white transition-all"
+                                                        disabled={readOnly}
+                                                        className="p-2 hover:bg-white/10 rounded-lg text-muted hover:text-white transition-all disabled:opacity-40"
                                                         title="Remove extra class"
                                                     >
                                                         <Trash2 className="w-4 h-4" />
